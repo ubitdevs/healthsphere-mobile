@@ -50,30 +50,27 @@ jobs:
       - name: Copy & Verify APK
         run: |
           ls -lh android/app/build/outputs/apk/release/
-          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v1.0.0.apk
-          ls -lh HealthSphere-v1.0.0.apk
+          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v2.0.0.apk
+          ls -lh HealthSphere-v2.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HealthSphere-v1.0.0-APK
-          path: HealthSphere-v1.0.0.apk
+          name: HealthSphere-v2.0.0-APK
+          path: HealthSphere-v2.0.0.apk
 
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: HealthSphere Mobile v1.0.0 (Standalone Android APK)
+          tag_name: v2.0.0
+          name: HealthSphere Mobile v2.0.0 (Revamped Flagship UI + Splash + Icon)
           body: |
-            Standalone signed Android Release APK for **HealthSphere** (UBIT, University of Karachi — BSCS FYP 2026).
+            Completely revamped flagship **HealthSphere Mobile v2.0.0** standalone signed Android Release APK (UBIT, University of Karachi — BSCS FYP 2026).
 
-            - **No Expo Go or QR required** — install `HealthSphere-v1.0.0.apk` directly on any Android phone.
-            - **Connected Live** to `https://healthsphere-api-production.up.railway.app/api/v1` + Neon PostgreSQL 16.
-            - **Live Demo Logins:**
-              - Patient: `patient@demo.com` / `demo123`
-              - Real AKUH Cardiologist: `dr.abdul.baqi@healthsphere.pk` / `HealthSphere@2026`
-              - Ops Admin: `ops.admin@healthsphere.pk` / `HealthSphere@2026`
-          files: HealthSphere-v1.0.0.apk
+            - **New Visual Identity:** Custom 1024x1024 HealthSphere Shield+Pulse app icon, native splash screen, animated brand splash overlay, floating pill bottom tab bar, avatar medallions, wellness score bar & glassmorphic surfaces.
+            - **Full 3-Portal Parity:** Patient, Clinician & Admin portals wired live to Railway API + Neon PostgreSQL 16.
+            - **No Expo Go or QR needed** — install `HealthSphere-v2.0.0.apk` directly on any Android phone.
+          files: HealthSphere-v2.0.0.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

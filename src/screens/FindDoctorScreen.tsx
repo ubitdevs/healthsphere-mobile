@@ -10,11 +10,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { appointmentsApi, cliniciansApi } from '../api/endpoints';
-import { COLORS } from '../theme/theme';
-import { Badge, Card, EmptyState, PrimaryButton, ScreenContainer, SectionHeader } from '../components/UI';
+import { COLORS, GRADIENTS, SHADOW } from '../theme/theme';
+import { AvatarMedallion, Badge, Card, EmptyState, PrimaryButton, ProgressBar, ScreenContainer, SectionHeader } from '../components/UI';
 
 const SYMPTOM_CHIPS = [
   'chest pain',
@@ -26,7 +27,6 @@ const SYMPTOM_CHIPS = [
   'rash',
   'blurred vision',
 ];
-
 const CITIES = ['Karachi', 'Lahore', 'Islamabad'];
 
 export default function FindDoctorScreen() {
@@ -38,7 +38,7 @@ export default function FindDoctorScreen() {
   const [recommendedSpecs, setRecommendedSpecs] = useState<string[]>([]);
   const [bookingDoc, setBookingDoc] = useState<any | null>(null);
   const [isVirtual, setIsVirtual] = useState(true);
-  const [reason, setReason] = useState('Specialist Consultation via HealthSphere Mobile');
+  const [reason, setReason] = useState('Specialist Consultation via HealthSphere');
   const [bookingBusy, setBookingBusy] = useState(false);
 
   const runMatch = async () => {
@@ -63,9 +63,7 @@ export default function FindDoctorScreen() {
   }, []);
 
   const toggleSymptom = (s: string) => {
-    setSelectedSymptoms((prev) =>
-      prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
-    );
+    setSelectedSymptoms((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   };
 
   const confirmBooking = async () => {
@@ -84,8 +82,8 @@ export default function FindDoctorScreen() {
       });
       setBookingDoc(null);
       Alert.alert(
-        'Appointment Booked!',
-        `Booking Ref: ${res.data?.bookingReference || 'Confirmed'}\nFee: PKR ${res.data?.consultationFee}\nPlatform Commission (15%): PKR ${res.data?.platformCommissionAmount}`,
+        'Consultation Booked!',
+        `Booking Ref: ${res.data?.bookingReference || 'Confirmed'}\nFee: PKR ${res.data?.consultationFee}\nPlatform (15%): PKR ${res.data?.platformCommissionAmount}`,
       );
     } catch (err: any) {
       Alert.alert('Booking Failed', err?.response?.data?.message || 'Unable to book slot.');
@@ -96,12 +94,15 @@ export default function FindDoctorScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <ScreenContainer>
-          <Text style={styles.title}>Smart Doctor Matching</Text>
-          <Text style={styles.subtitle}>
-            Haversine geo-scoring + symptom triage across real Pakistani hospitals (AKUH, LNH, Shaukat Khanum, Shifa)
-          </Text>
+          <LinearGradient colors={GRADIENTS.hero} style={[styles.hero, SHADOW.elevated]}>
+            <Text style={styles.eyebrow}>SMART GEO-MATCHING ENGINE</Text>
+            <Text style={styles.title}>Find Your Best Specialist</Text>
+            <Text style={styles.subtitle}>
+              Verified consultants from AKUH, LNH, Shaukat Khanum &amp; Shifa ranked by symptoms &amp; distance
+            </Text>
+          </LinearGradient>
 
           <Card>
             <Text style={styles.label}>Select Symptoms</Text>
@@ -109,11 +110,7 @@ export default function FindDoctorScreen() {
               {SYMPTOM_CHIPS.map((s) => {
                 const active = selectedSymptoms.includes(s);
                 return (
-                  <TouchableOpacity
-                    key={s}
-                    onPress={() => toggleSymptom(s)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
+                  <TouchableOpacity key={s} onPress={() => toggleSymptom(s)} style={[styles.chip, active && styles.chipActive]}>
                     <Text style={[styles.chipText, active && styles.chipTextActive]}>{s}</Text>
                   </TouchableOpacity>
                 );
@@ -123,38 +120,26 @@ export default function FindDoctorScreen() {
             <Text style={styles.label}>City</Text>
             <View style={styles.cityRow}>
               {CITIES.map((c) => (
-                <TouchableOpacity
-                  key={c}
-                  onPress={() => setCity(c)}
-                  style={[styles.cityBtn, city === c && styles.cityBtnActive]}
-                >
+                <TouchableOpacity key={c} onPress={() => setCity(c)} style={[styles.cityBtn, city === c && styles.cityBtnActive]}>
                   <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
             <Text style={styles.label}>Max Budget (PKR)</Text>
-            <TextInput
-              value={maxFee}
-              onChangeText={setMaxFee}
-              keyboardType="numeric"
-              style={styles.input}
-              placeholder="5000"
-            />
+            <TextInput value={maxFee} onChangeText={setMaxFee} keyboardType="numeric" style={styles.input} placeholder="5000" />
 
-            <PrimaryButton title="Find Best Matched Specialists" onPress={runMatch} loading={loading} style={{ marginTop: 12 }} />
+            <PrimaryButton title="Match Best Doctors" icon="search" onPress={runMatch} loading={loading} style={{ marginTop: 14 }} />
           </Card>
 
           {recommendedSpecs.length > 0 && (
             <View style={styles.recRow}>
-              <Text style={styles.recLabel}>Recommended: </Text>
-              {recommendedSpecs.map((sp) => (
-                <Badge key={sp} label={sp} tone="teal" />
-              ))}
+              <Text style={styles.recLabel}>AI Triage Specialty:</Text>
+              {recommendedSpecs.map((sp) => <Badge key={sp} label={sp} tone="teal" />)}
             </View>
           )}
 
-          <SectionHeader title={`Matched Specialists (${doctors.length})`} />
+          <SectionHeader title={`Top Ranked Specialists (${doctors.length})`} />
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 24 }} />
           ) : doctors.length === 0 ? (
@@ -162,32 +147,37 @@ export default function FindDoctorScreen() {
           ) : (
             doctors.map((item) => {
               const c = item.clinician || item;
+              const score = item.matchScore != null ? Math.round(item.matchScore) : 90;
               return (
                 <Card key={c.id}>
                   <View style={styles.docTop}>
-                    <View style={{ flex: 1 }}>
+                    <AvatarMedallion name={c.fullName} size={48} tone="teal" />
+                    <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={styles.docName}>{c.fullName}</Text>
-                      <Text style={styles.docSpec}>{c.specialty} • {c.facilityName}</Text>
-                      <Text style={styles.docLoc}>
-                        <Ionicons name="location-outline" size={12} color={COLORS.muted} /> {c.city || city}
-                        {typeof item.distanceKm === 'number' ? ` (${item.distanceKm.toFixed(1)} km)` : ''}
+                      <Text style={styles.docSpec}>{c.specialty}</Text>
+                      <Text style={styles.docHosp} numberOfLines={1}>
+                        <Ionicons name="business-outline" size={11} color={COLORS.muted} /> {c.facilityName}
                       </Text>
                     </View>
-                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                      {item.matchScore != null && (
-                        <Badge label={`${Math.round(item.matchScore)}% Match`} tone="green" />
-                      )}
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Badge label={`${score}% Match`} tone="green" />
                       <Text style={styles.docFee}>PKR {c.consultationFee}</Text>
                     </View>
                   </View>
+
+                  <View style={{ marginTop: 10 }}>
+                    <ProgressBar progress={score / 100} color={COLORS.primaryBright} height={4} />
+                  </View>
+
                   {c.bio ? <Text style={styles.docBio} numberOfLines={2}>{c.bio}</Text> : null}
+
                   <View style={styles.docFoot}>
-                    <Text style={styles.docRating}>★ {c.rating?.toFixed?.(1) || '4.9'} • {c.yearsExperience || 10} yrs exp</Text>
-                    <TouchableOpacity
-                      onPress={() => setBookingDoc(item)}
-                      style={styles.bookBtn}
-                    >
-                      <Text style={styles.bookBtnText}>Book Slot</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Text style={styles.docRating}>★ {c.rating?.toFixed?.(1) || '4.9'}</Text>
+                      <Text style={styles.docExp}>{c.yearsExperience || 10} yrs exp • {c.city || city}</Text>
+                    </View>
+                    <TouchableOpacity onPress={() => setBookingDoc(item)} style={styles.bookBtn}>
+                      <Text style={styles.bookBtnText}>Book Now</Text>
                     </TouchableOpacity>
                   </View>
                 </Card>
@@ -197,41 +187,31 @@ export default function FindDoctorScreen() {
         </ScreenContainer>
       </ScrollView>
 
-      {/* Booking Modal */}
       <Modal visible={!!bookingDoc} transparent animationType="slide" onRequestClose={() => setBookingDoc(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Confirm Consultation</Text>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.modalTitle}>Book Specialist Consultation</Text>
             <Text style={styles.modalSub}>
-              {(bookingDoc?.clinician || bookingDoc)?.fullName} — {(bookingDoc?.clinician || bookingDoc)?.facilityName}
+              {(bookingDoc?.clinician || bookingDoc)?.fullName} • {(bookingDoc?.clinician || bookingDoc)?.facilityName}
             </Text>
-
             <View style={styles.modeRow}>
-              <TouchableOpacity
-                onPress={() => setIsVirtual(true)}
-                style={[styles.cityBtn, isVirtual && styles.cityBtnActive]}
-              >
+              <TouchableOpacity onPress={() => setIsVirtual(true)} style={[styles.cityBtn, isVirtual && styles.cityBtnActive]}>
                 <Text style={[styles.cityText, isVirtual && styles.cityTextActive]}>Virtual (Jitsi)</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setIsVirtual(false)}
-                style={[styles.cityBtn, !isVirtual && styles.cityBtnActive]}
-              >
+              <TouchableOpacity onPress={() => setIsVirtual(false)} style={[styles.cityBtn, !isVirtual && styles.cityBtnActive]}>
                 <Text style={[styles.cityText, !isVirtual && styles.cityTextActive]}>In-Person</Text>
               </TouchableOpacity>
             </View>
-
-            <Text style={styles.label}>Reason for Visit</Text>
+            <Text style={styles.label}>Reason for Consultation</Text>
             <TextInput value={reason} onChangeText={setReason} style={styles.input} />
-
             <View style={styles.feeBox}>
-              <Text style={styles.feeLine}>Consultation Fee: PKR {(bookingDoc?.clinician || bookingDoc)?.consultationFee || 0}</Text>
-              <Text style={styles.feeSub}>Includes transparent 15% HealthSphere platform commission ledger</Text>
+              <Text style={styles.feeLine}>Total Fee: PKR {(bookingDoc?.clinician || bookingDoc)?.consultationFee || 0}</Text>
+              <Text style={styles.feeSub}>Includes transparent 15% HealthSphere commission ledger</Text>
             </View>
-
             <View style={styles.modalBtns}>
               <PrimaryButton title="Cancel" variant="secondary" onPress={() => setBookingDoc(null)} style={{ flex: 1 }} />
-              <PrimaryButton title="Confirm Booking" onPress={confirmBooking} loading={bookingBusy} style={{ flex: 1 }} />
+              <PrimaryButton title="Confirm Booking" icon="checkmark-circle" onPress={confirmBooking} loading={bookingBusy} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
@@ -242,40 +222,44 @@ export default function FindDoctorScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingVertical: 14, paddingBottom: 32 },
-  title: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
-  subtitle: { fontSize: 12.5, color: COLORS.muted, marginTop: 4, marginBottom: 14 },
+  scroll: { paddingVertical: 12, paddingBottom: 24 },
+  hero: { borderRadius: 24, padding: 20, marginBottom: 14 },
+  eyebrow: { fontSize: 10, fontWeight: '800', color: COLORS.accent, letterSpacing: 1.2 },
+  title: { fontSize: 22, fontWeight: '900', color: '#FFFFFF', marginTop: 4 },
+  subtitle: { fontSize: 12, color: COLORS.primaryLight, marginTop: 4, lineHeight: 17 },
   label: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary, marginTop: 10, marginBottom: 6 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: COLORS.surfaceAlt, borderWidth: 1, borderColor: COLORS.border },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: COLORS.surfaceAlt, borderWidth: 1, borderColor: COLORS.border },
   chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  chipText: { fontSize: 12, color: COLORS.inkSecondary, fontWeight: '600' },
+  chipText: { fontSize: 12, color: COLORS.inkSecondary, fontWeight: '700' },
   chipTextActive: { color: '#FFFFFF' },
   cityRow: { flexDirection: 'row', gap: 8 },
-  cityBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', backgroundColor: COLORS.surfaceAlt },
+  cityBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1.2, borderColor: COLORS.border, alignItems: 'center', backgroundColor: COLORS.surfaceAlt },
   cityBtnActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
   cityText: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkSecondary },
-  cityTextActive: { color: COLORS.primary },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: COLORS.ink, backgroundColor: COLORS.surfaceAlt },
-  recRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
+  cityTextActive: { color: COLORS.primary, fontWeight: '800' },
+  input: { borderWidth: 1.2, borderColor: COLORS.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: COLORS.ink, backgroundColor: COLORS.surfaceAlt },
+  recRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 },
   recLabel: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary },
-  docTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  docName: { fontSize: 15.5, fontWeight: '800', color: COLORS.ink },
-  docSpec: { fontSize: 12.5, color: COLORS.primary, fontWeight: '700', marginTop: 2 },
-  docLoc: { fontSize: 11.5, color: COLORS.muted, marginTop: 3 },
-  docFee: { fontSize: 14, fontWeight: '900', color: COLORS.ink },
+  docTop: { flexDirection: 'row', alignItems: 'center' },
+  docName: { fontSize: 15.5, fontWeight: '900', color: COLORS.ink },
+  docSpec: { fontSize: 12.5, color: COLORS.primary, fontWeight: '700', marginTop: 1 },
+  docHosp: { fontSize: 11.5, color: COLORS.muted, marginTop: 2 },
+  docFee: { fontSize: 14.5, fontWeight: '900', color: COLORS.ink, marginTop: 5 },
   docBio: { fontSize: 12, color: COLORS.inkSecondary, marginTop: 8, lineHeight: 17 },
-  docFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
-  docRating: { fontSize: 12, fontWeight: '700', color: COLORS.warning },
-  bookBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  bookBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
-  modalCard: { backgroundColor: COLORS.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.ink },
-  modalSub: { fontSize: 13, color: COLORS.primary, fontWeight: '600', marginTop: 4, marginBottom: 12 },
-  modeRow: { flexDirection: 'row', gap: 8, marginBottom: 6 },
-  feeBox: { backgroundColor: COLORS.primarySoft, borderRadius: 12, padding: 12, marginTop: 12 },
-  feeLine: { fontSize: 14, fontWeight: '800', color: COLORS.primary },
-  feeSub: { fontSize: 11, color: COLORS.inkSecondary, marginTop: 2 },
+  docFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.borderLight },
+  docRating: { fontSize: 12.5, fontWeight: '800', color: COLORS.warning },
+  docExp: { fontSize: 11.5, color: COLORS.muted, fontWeight: '600' },
+  bookBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12 },
+  bookBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(3,29,29,0.62)', justifyContent: 'flex-end' },
+  modalCard: { backgroundColor: COLORS.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22 },
+  sheetHandle: { width: 42, height: 4, borderRadius: 2, backgroundColor: COLORS.border, alignSelf: 'center', marginBottom: 14 },
+  modalTitle: { fontSize: 19, fontWeight: '900', color: COLORS.ink },
+  modalSub: { fontSize: 13, color: COLORS.primary, fontWeight: '700', marginTop: 4, marginBottom: 14 },
+  modeRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  feeBox: { backgroundColor: COLORS.primarySoft, borderRadius: 14, padding: 13, marginTop: 14, borderWidth: 1, borderColor: '#99F6E4' },
+  feeLine: { fontSize: 14.5, fontWeight: '900', color: COLORS.primary },
+  feeSub: { fontSize: 11, color: COLORS.inkSecondary, marginTop: 3 },
   modalBtns: { flexDirection: 'row', gap: 10, marginTop: 16 },
 });
