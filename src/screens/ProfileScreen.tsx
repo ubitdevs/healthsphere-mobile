@@ -15,15 +15,13 @@ import { useAuth } from '../contexts/AuthContext';
 import { appointmentsApi, notificationsApi, patientsApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
 import {
-  AvatarMedallion,
-  Badge,
-  Card,
-  EmptyState,
-  PageHero,
-  PrimaryButton,
+  ActionButton,
+  AvatarCircle,
+  EmptyView,
   ScreenContainer,
-  SectionHeader,
-  TopBar,
+  SectionTitle,
+  StatusPill,
+  SurfaceCard,
 } from '../components/UI';
 
 export default function ProfileScreen() {
@@ -63,7 +61,7 @@ export default function ProfileScreen() {
     try {
       await patientsApi.updateConsent(patientId, facilityId, granted);
     } catch {
-      Alert.alert('Error', 'Could not update facility consent.');
+      Alert.alert('Error', 'Could not update consent.');
       load();
     }
   };
@@ -83,77 +81,54 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor={COLORS.primary}
-            onRefresh={() => {
-              setRefreshing(true);
-              load();
-            }}
-          />
+          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(); }} />
         }
       >
         <ScreenContainer>
-          <TopBar roleLabel={user?.role || 'Account'} />
-
-          <PageHero
-            title={displayName}
-            subtitle={user?.email || 'Authenticated session'}
-            badge={(user?.role || 'user').toUpperCase()}
-            right={<AvatarMedallion name={displayName} size={46} tone="teal" />}
-            footer={
-              <PrimaryButton
-                title="Sign Out"
-                icon="log-out-outline"
-                variant="danger"
-                size="sm"
-                onPress={confirmSignOut}
-              />
-            }
-          />
+          {/* Centered Native Mobile Profile Header */}
+          <View style={styles.profileHead}>
+            <AvatarCircle name={displayName} size={74} tone="teal" />
+            <Text style={styles.name}>{displayName}</Text>
+            <Text style={styles.email}>{user?.email}</Text>
+            <View style={{ marginTop: 8 }}>
+              <StatusPill label={(user?.role || 'user').toUpperCase()} tone="teal" />
+            </View>
+          </View>
 
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 24 }} />
           ) : (
             <>
-              <SectionHeader title={`Appointments (${appointments.length})`} />
+              <SectionTitle title={`My Appointments (${appointments.length})`} />
               {appointments.length === 0 ? (
-                <Card>
-                  <EmptyState title="No appointments yet" subtitle="Book a specialist from the Doctors tab." icon="calendar-outline" />
-                </Card>
+                <SurfaceCard><EmptyView icon="calendar-outline" title="No appointments yet" /></SurfaceCard>
               ) : (
                 appointments.slice(0, 6).map((apt) => (
-                  <Card key={apt.id}>
+                  <SurfaceCard key={apt.id}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.itemTitle} numberOfLines={1}>
                         {apt.clinician?.fullName || apt.patient?.fullName || 'Consultation'}
                       </Text>
-                      <Badge
+                      <StatusPill
                         label={apt.status}
                         tone={
                           apt.status === 'completed' || apt.status === 'confirmed'
-                            ? 'green'
+                            ? 'emerald'
                             : apt.status === 'cancelled'
-                              ? 'red'
+                              ? 'rose'
                               : 'amber'
                         }
                       />
                     </View>
                     <Text style={styles.meta}>
-                      {new Date(apt.scheduledAt).toLocaleString()} · PKR {apt.consultationFee || 0} · Ref: {apt.bookingReference || '--'}
+                      {new Date(apt.scheduledAt).toLocaleString()} · PKR {apt.consultationFee || 0}
                     </Text>
-                    <View style={styles.actionRow}>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                       {apt.meetLink ? (
-                        <PrimaryButton
-                          title="Join Video"
-                          icon="videocam-outline"
-                          size="sm"
-                          onPress={() => Linking.openURL(apt.meetLink)}
-                          style={{ flex: 1 }}
-                        />
+                        <ActionButton title="Join Video" icon="videocam" size="sm" onPress={() => Linking.openURL(apt.meetLink)} style={{ flex: 1 }} />
                       ) : null}
                       {(apt.status === 'requested' || apt.status === 'confirmed') && (
-                        <PrimaryButton
+                        <ActionButton
                           title="Cancel"
                           variant="danger"
                           size="sm"
@@ -165,61 +140,60 @@ export default function ProfileScreen() {
                         />
                       )}
                     </View>
-                  </Card>
+                  </SurfaceCard>
                 ))
               )}
 
               {patientId && consents.length > 0 && (
                 <>
-                  <SectionHeader
-                    title="Hospital Data-Sharing Consents"
-                    subtitle="Control which Pakistani facilities can access your EHR"
-                  />
-                  <Card>
+                  <SectionTitle title="Hospital Data Consents" />
+                  <SurfaceCard>
                     {consents.slice(0, 8).map((c, idx) => (
                       <View
                         key={c.facilityId || c.id}
                         style={[styles.consentRow, idx === 0 && { paddingTop: 0, borderTopWidth: 0 }]}
                       >
                         <View style={{ flex: 1, paddingRight: 10 }}>
-                          <Text style={styles.itemTitle}>{c.facility?.name || c.facilityName || 'Healthcare Facility'}</Text>
+                          <Text style={styles.itemTitle}>{c.facility?.name || c.facilityName || 'Facility'}</Text>
                           <Text style={styles.meta}>{c.facility?.city || 'Pakistan'}</Text>
                         </View>
                         <Switch
                           value={!!c.granted}
                           onValueChange={(val) => toggleConsent(c.facilityId || c.facility?.id, val)}
-                          trackColor={{ false: COLORS.borderInput, true: COLORS.primary }}
+                          trackColor={{ false: '#CBD5E1', true: COLORS.primary }}
                           thumbColor="#FFFFFF"
                         />
                       </View>
                     ))}
-                  </Card>
+                  </SurfaceCard>
                 </>
               )}
 
-              <SectionHeader
+              <SectionTitle
                 title={`Notifications (${notifications.length})`}
-                actionLabel="Mark All Read"
+                action="Mark all read"
                 onAction={async () => {
                   await notificationsApi.markAllRead().catch(() => {});
                   load();
                 }}
               />
               {notifications.length === 0 ? (
-                <Card>
-                  <EmptyState title="All caught up" subtitle="No new notifications." icon="notifications-outline" />
-                </Card>
+                <SurfaceCard><EmptyView icon="notifications-outline" title="All caught up" /></SurfaceCard>
               ) : (
-                notifications.slice(0, 6).map((n) => (
-                  <Card key={n.id}>
+                notifications.slice(0, 5).map((n) => (
+                  <SurfaceCard key={n.id}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.itemTitle}>{n.title}</Text>
-                      {!n.isRead && <Badge label="New" tone="teal" />}
+                      {!n.isRead && <StatusPill label="New" tone="teal" />}
                     </View>
                     <Text style={styles.meta}>{n.body || n.message}</Text>
-                  </Card>
+                  </SurfaceCard>
                 ))
               )}
+
+              <View style={{ marginTop: 12 }}>
+                <ActionButton title="Sign Out" icon="log-out-outline" variant="danger" onPress={confirmSignOut} />
+              </View>
             </>
           )}
         </ScreenContainer>
@@ -230,17 +204,19 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 24 },
+  scroll: { paddingBottom: 32 },
+  profileHead: { alignItems: 'center', paddingVertical: 22 },
+  name: { fontSize: 22, fontWeight: '800', color: COLORS.ink, marginTop: 12, letterSpacing: -0.4 },
+  email: { fontSize: 13.5, color: COLORS.muted, marginTop: 2 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.muted, marginTop: 3, lineHeight: 17 },
-  actionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  itemTitle: { fontSize: 15, fontWeight: '700', color: COLORS.ink, flex: 1 },
+  meta: { fontSize: 12.5, color: COLORS.muted, marginTop: 3 },
   consentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
+    borderTopColor: COLORS.divider,
   },
 });

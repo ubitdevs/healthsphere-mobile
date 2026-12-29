@@ -14,20 +14,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { appointmentsApi, patientsApi } from '../api/endpoints';
-import { COLORS } from '../theme/theme';
+import { COLORS, SHADOW } from '../theme/theme';
 import { useResponsive } from '../theme/responsive';
 import {
-  AvatarMedallion,
-  Badge,
-  Card,
-  EmptyState,
-  InlineAlert,
-  PageHero,
-  PrimaryButton,
+  ActionButton,
+  AvatarCircle,
+  BannerAlert,
+  EmptyView,
   ProgressBar,
   ScreenContainer,
-  SectionHeader,
-  TopBar,
+  SectionTitle,
+  StatusPill,
+  SurfaceCard,
 } from '../components/UI';
 
 export default function PatientHomeScreen() {
@@ -72,24 +70,18 @@ export default function PatientHomeScreen() {
   const abnormalLabs = labs.filter((l) => l.isAbnormal).length;
   const latestVital = vitals[0];
   const upcomingApt = appointments.find((a) => a.status === 'confirmed' || a.status === 'requested');
+  const firstName = user?.patient?.fullName?.split(' ')[0] || 'There';
   const healthScore =
     labs.length > 0
       ? Math.max(68, Math.min(96, Math.round(94 - (abnormalLabs / Math.max(labs.length, 1)) * 22)))
       : 88;
 
-  const kpis = [
-    { label: 'Records', value: String(timelineCount), icon: 'document-text-outline' as const, bg: COLORS.primarySoft, fg: COLORS.primary },
-    { label: 'Lab Markers', value: String(labs.length), sub: `${abnormalLabs} flagged`, icon: 'flask-outline' as const, bg: COLORS.infoBg, fg: COLORS.info },
-    { label: 'AI Insights', value: String(insights.length), icon: 'sparkles-outline' as const, bg: COLORS.purpleBg, fg: COLORS.purple },
-    { label: 'Appointments', value: String(appointments.length), icon: 'calendar-outline' as const, bg: COLORS.warningBg, fg: COLORS.warning },
+  const bentoStats = [
+    { label: 'Records', value: String(timelineCount), icon: 'document-text' as const, bg: COLORS.primarySoft, fg: COLORS.primary },
+    { label: 'Lab Tests', value: String(labs.length), sub: abnormalLabs ? `${abnormalLabs} flagged` : 'All clear', icon: 'flask' as const, bg: COLORS.skyBg, fg: COLORS.sky },
+    { label: 'AI Insights', value: String(insights.length), icon: 'sparkles' as const, bg: COLORS.indigoBg, fg: COLORS.indigo },
+    { label: 'Visits', value: String(appointments.length), icon: 'calendar' as const, bg: COLORS.amberBg, fg: COLORS.amber },
   ];
-
-  const metaLine = [
-    user?.patient?.city,
-    user?.patient?.bloodType ? `Blood ${user.patient.bloodType}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -108,166 +100,174 @@ export default function PatientHomeScreen() {
         }
       >
         <ScreenContainer>
-          <TopBar roleLabel="Patient" onBellPress={() => navigation.navigate('Profile')} />
-
-          <PageHero
-            title={`Welcome back, ${user?.patient?.fullName?.split(' ')[0] || 'Patient'}`}
-            subtitle={metaLine || user?.email || 'Your unified clinical overview'}
-            right={<AvatarMedallion name={user?.patient?.fullName || 'Patient'} size={44} tone="teal" />}
-            footer={
-              <View>
-                <View style={styles.scoreRow}>
-                  <Text style={styles.scoreLabel}>Longitudinal Health Readiness</Text>
-                  <Text style={styles.scorePct}>{healthScore}%</Text>
-                </View>
-                <ProgressBar progress={healthScore / 100} color={COLORS.primary} height={6} />
+          {/* Native Apple Health / One Medical Header */}
+          <View style={styles.topHeader}>
+            <TouchableOpacity onPress={() => navigation.navigate('Profile')} style={styles.greetRow} activeOpacity={0.8}>
+              <AvatarCircle name={user?.patient?.fullName || 'Patient'} size={46} tone="teal" />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={styles.greetSmall}>Welcome back</Text>
+                <Text style={styles.greetName} numberOfLines={1}>{firstName}</Text>
               </View>
-            }
-          />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Profile')}
+              style={[styles.bellBtn, SHADOW.soft]}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="notifications-outline" size={21} color={COLORS.ink} />
+              <View style={styles.bellDot} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Horizontal Quick Action Pills */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionsRow}>
+            {[
+              { label: 'Find Doctor', icon: 'search' as const, tab: 'FindDoctor', bg: COLORS.primary, fg: '#FFFFFF' },
+              { label: 'Log Vitals', icon: 'heart' as const, tab: 'Health', bg: COLORS.surface, fg: COLORS.rose },
+              { label: 'Ask AI', icon: 'sparkles' as const, tab: 'AIChat', bg: COLORS.surface, fg: COLORS.indigo },
+              { label: 'Consents', icon: 'shield-checkmark' as const, tab: 'Profile', bg: COLORS.surface, fg: COLORS.primary },
+            ].map((a) => (
+              <TouchableOpacity
+                key={a.label}
+                onPress={() => navigation.navigate(a.tab)}
+                activeOpacity={0.8}
+                style={[styles.actionChip, SHADOW.soft, { backgroundColor: a.bg }]}
+              >
+                <Ionicons name={a.icon} size={16} color={a.fg} />
+                <Text style={[styles.actionChipTxt, { color: a.bg === COLORS.primary ? '#FFFFFF' : COLORS.ink }]}>
+                  {a.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
           {user?.patient?.allergies && user.patient.allergies.length > 0 && (
-            <InlineAlert
-              tone="amber"
-              message={`Recorded Allergies: ${user.patient.allergies.join(', ')}`}
-            />
+            <BannerAlert tone="amber" message={`Allergies on file: ${user.patient.allergies.join(', ')}`} />
           )}
 
           {loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
+            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
           ) : (
             <>
-              {/* Quick Actions */}
-              <View style={styles.quickGrid}>
-                {[
-                  { label: 'Find Doctor', icon: 'search-outline' as const, tab: 'FindDoctor' },
-                  { label: 'Log Vitals', icon: 'pulse-outline' as const, tab: 'Health' },
-                  { label: 'AI Chat', icon: 'chatbubble-ellipses-outline' as const, tab: 'AIChat' },
-                  { label: 'Consents', icon: 'shield-checkmark-outline' as const, tab: 'Profile' },
-                ].map((a) => (
-                  <TouchableOpacity
-                    key={a.label}
-                    onPress={() => navigation.navigate(a.tab)}
-                    activeOpacity={0.75}
-                    style={styles.quickBtn}
+              {/* Readiness Summary Card */}
+              <SurfaceCard>
+                <View style={styles.rowBetween}>
+                  <View>
+                    <Text style={styles.cardEyebrow}>HEALTH READINESS</Text>
+                    <Text style={styles.scoreBig}>{healthScore}<Text style={styles.scoreDenom}> / 100</Text></Text>
+                  </View>
+                  <StatusPill
+                    label={user?.patient?.bloodType ? `Blood ${user.patient.bloodType}` : user?.patient?.city || 'Active'}
+                    tone="teal"
+                  />
+                </View>
+                <View style={{ marginTop: 12 }}>
+                  <ProgressBar progress={healthScore / 100} color={COLORS.primary} height={8} />
+                </View>
+              </SurfaceCard>
+
+              {/* 2x2 Bento Grid */}
+              <View style={styles.bentoGrid}>
+                {bentoStats.map((s) => (
+                  <SurfaceCard
+                    key={s.label}
+                    style={{ width: kpiColumns === 4 ? '23.5%' : '48%', padding: 16, marginBottom: 12 }}
                   >
-                    <View style={styles.quickIcon}>
-                      <Ionicons name={a.icon} size={18} color={COLORS.primary} />
-                    </View>
-                    <Text style={styles.quickLbl} numberOfLines={1}>{a.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* KPI Grid */}
-              <SectionHeader title="Clinical Summary" />
-              <View style={styles.kpiGrid}>
-                {kpis.map((k) => (
-                  <Card key={k.label} style={{ width: kpiColumns === 4 ? '23.5%' : '48.2%', padding: 14 }}>
-                    <View style={styles.kpiHead}>
-                      <View style={[styles.kpiIcon, { backgroundColor: k.bg }]}>
-                        <Ionicons name={k.icon} size={16} color={k.fg} />
+                    <View style={styles.rowBetween}>
+                      <View style={[styles.bentoIcon, { backgroundColor: s.bg }]}>
+                        <Ionicons name={s.icon} size={18} color={s.fg} />
                       </View>
-                      {k.sub ? <Text style={styles.kpiSub}>{k.sub}</Text> : null}
+                      {s.sub ? <Text style={styles.bentoSub}>{s.sub}</Text> : null}
                     </View>
-                    <Text style={styles.kpiVal}>{k.value}</Text>
-                    <Text style={styles.kpiLbl}>{k.label}</Text>
-                  </Card>
+                    <Text style={styles.bentoVal}>{s.value}</Text>
+                    <Text style={styles.bentoLbl}>{s.label}</Text>
+                  </SurfaceCard>
                 ))}
               </View>
 
-              {/* Latest Vitals */}
-              <SectionHeader title="Latest Vitals" actionLabel="View Records" onAction={() => navigation.navigate('Health')} />
+              {/* Latest Vitals Strip */}
+              <SectionTitle title="Latest Vitals" action="Log new" onAction={() => navigation.navigate('Health')} />
               {latestVital ? (
-                <Card>
-                  <View style={styles.vitalsGrid}>
-                    <View style={styles.vitalItem}>
-                      <Text style={styles.vitalLbl}>Blood Pressure</Text>
-                      <Text style={styles.vitalVal}>
-                        {latestVital.systolic ?? '--'}/{latestVital.diastolic ?? '--'}
-                      </Text>
-                      <Text style={styles.vitalUnit}>mmHg</Text>
+                <SurfaceCard>
+                  <View style={styles.vitalsRow}>
+                    <View style={styles.vitalCell}>
+                      <Ionicons name="heart" size={16} color={COLORS.rose} />
+                      <Text style={styles.vitalVal}>{latestVital.systolic ?? '--'}/{latestVital.diastolic ?? '--'}</Text>
+                      <Text style={styles.vitalLbl}>BP mmHg</Text>
                     </View>
-                    <View style={styles.vitalDivider} />
-                    <View style={styles.vitalItem}>
-                      <Text style={styles.vitalLbl}>Heart Rate</Text>
+                    <View style={styles.vitalDiv} />
+                    <View style={styles.vitalCell}>
+                      <Ionicons name="pulse" size={16} color={COLORS.primary} />
                       <Text style={styles.vitalVal}>{latestVital.heartRate ?? '--'}</Text>
-                      <Text style={styles.vitalUnit}>bpm</Text>
+                      <Text style={styles.vitalLbl}>Heart bpm</Text>
                     </View>
-                    <View style={styles.vitalDivider} />
-                    <View style={styles.vitalItem}>
-                      <Text style={styles.vitalLbl}>SpO2</Text>
+                    <View style={styles.vitalDiv} />
+                    <View style={styles.vitalCell}>
+                      <Ionicons name="water" size={16} color={COLORS.sky} />
                       <Text style={styles.vitalVal}>{latestVital.spo2 ?? '--'}%</Text>
-                      <Text style={styles.vitalUnit}>oxygen</Text>
+                      <Text style={styles.vitalLbl}>SpO2</Text>
                     </View>
                   </View>
-                </Card>
+                </SurfaceCard>
               ) : (
-                <Card>
-                  <EmptyState title="No vitals logged yet" subtitle="Open Records to log your blood pressure, heart rate, or glucose." icon="pulse-outline" />
-                </Card>
+                <SurfaceCard>
+                  <EmptyView icon="heart-outline" title="No vitals recorded" subtitle="Tap Log new to record blood pressure, heart rate, or glucose." />
+                </SurfaceCard>
               )}
 
               {/* Upcoming Appointment */}
-              <SectionHeader title="Upcoming Consultation" actionLabel="Book" onAction={() => navigation.navigate('FindDoctor')} />
+              <SectionTitle title="Next Consultation" action="Find Doctor" onAction={() => navigation.navigate('FindDoctor')} />
               {upcomingApt ? (
-                <Card>
+                <SurfaceCard>
                   <View style={styles.rowBetween}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                      <AvatarMedallion name={upcomingApt.clinician?.fullName || 'Doctor'} size={40} tone="blue" />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                      <AvatarCircle name={upcomingApt.clinician?.fullName || 'Doctor'} size={44} tone="sky" />
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.itemTitle} numberOfLines={1}>
-                          {upcomingApt.clinician?.fullName || 'Specialist Consultation'}
-                        </Text>
-                        <Text style={styles.itemMeta} numberOfLines={1}>
+                        <Text style={styles.docTitle} numberOfLines={1}>{upcomingApt.clinician?.fullName || 'Specialist'}</Text>
+                        <Text style={styles.docSub} numberOfLines={1}>
                           {upcomingApt.clinician?.specialty} · {upcomingApt.clinician?.facilityName}
                         </Text>
                       </View>
                     </View>
-                    <Badge label={upcomingApt.status} tone={upcomingApt.status === 'confirmed' ? 'green' : 'amber'} />
+                    <StatusPill label={upcomingApt.status} tone={upcomingApt.status === 'confirmed' ? 'emerald' : 'amber'} />
                   </View>
-                  <View style={styles.aptFooter}>
-                    <Text style={styles.itemMeta}>
-                      {new Date(upcomingApt.scheduledAt).toLocaleString()} · PKR {upcomingApt.consultationFee || 0}
-                    </Text>
-                    {upcomingApt.meetLink ? (
-                      <PrimaryButton
-                        title="Join Video Consultation"
-                        icon="videocam-outline"
-                        size="sm"
-                        onPress={() => Linking.openURL(upcomingApt.meetLink)}
-                        style={{ marginTop: 10 }}
-                      />
-                    ) : null}
-                  </View>
-                </Card>
+                  <Text style={styles.aptTime}>
+                    {new Date(upcomingApt.scheduledAt).toLocaleString()} · PKR {upcomingApt.consultationFee || 0}
+                  </Text>
+                  {upcomingApt.meetLink ? (
+                    <ActionButton
+                      title="Join Video Consultation"
+                      icon="videocam"
+                      size="md"
+                      onPress={() => Linking.openURL(upcomingApt.meetLink)}
+                      style={{ marginTop: 12 }}
+                    />
+                  ) : null}
+                </SurfaceCard>
               ) : (
-                <Card>
-                  <EmptyState
-                    title="No upcoming consultations"
-                    subtitle="Use Smart Doctor Matching to book a verified Pakistani specialist."
-                    icon="calendar-outline"
-                  />
-                </Card>
+                <SurfaceCard>
+                  <EmptyView icon="calendar-outline" title="No upcoming visits" subtitle="Match with verified Pakistani doctors in seconds." />
+                </SurfaceCard>
               )}
 
-              {/* AI Clinical Insights */}
-              <SectionHeader title="AI Clinical Insights" actionLabel="Ask AI" onAction={() => navigation.navigate('AIChat')} />
+              {/* AI Insights */}
+              <SectionTitle title="Clinical Insights" action="Ask AI" onAction={() => navigation.navigate('AIChat')} />
               {insights.length === 0 ? (
-                <Card>
-                  <EmptyState title="No AI insights generated yet" subtitle="Add lab results to receive longitudinal biomarker summaries." icon="sparkles-outline" />
-                </Card>
+                <SurfaceCard>
+                  <EmptyView icon="sparkles-outline" title="No insights yet" subtitle="Add lab results to generate personalized health trends." />
+                </SurfaceCard>
               ) : (
                 insights.slice(0, 3).map((ins) => (
-                  <Card key={ins.id}>
+                  <SurfaceCard key={ins.id}>
                     <View style={styles.rowBetween}>
-                      <Badge
-                        label={ins.category || 'Clinical Insight'}
-                        tone={ins.severity === 'high' ? 'red' : ins.severity === 'moderate' ? 'amber' : 'teal'}
+                      <StatusPill
+                        label={ins.category || 'Insight'}
+                        tone={ins.severity === 'high' ? 'rose' : ins.severity === 'moderate' ? 'amber' : 'teal'}
                       />
-                      <Text style={styles.itemMeta}>{ins.trendDirection || 'stable'}</Text>
+                      <Text style={styles.bentoSub}>{ins.trendDirection || 'stable'}</Text>
                     </View>
-                    <Text style={styles.insightBody}>{ins.insightText}</Text>
-                  </Card>
+                    <Text style={styles.insightTxt}>{ins.insightText}</Text>
+                  </SurfaceCard>
                 ))
               )}
             </>
@@ -280,46 +280,60 @@ export default function PatientHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 24 },
-  scoreRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  scoreLabel: { fontSize: 12, fontWeight: '600', color: COLORS.inkSecondary },
-  scorePct: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary },
-  quickGrid: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginBottom: 12 },
-  quickBtn: {
-    flex: 1,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
+  scroll: { paddingBottom: 28 },
+  topHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    paddingBottom: 16,
   },
-  quickIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: COLORS.primarySoft,
+  greetRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  greetSmall: { fontSize: 12.5, color: COLORS.muted, fontWeight: '600' },
+  greetName: { fontSize: 22, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.4 },
+  bellBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickLbl: { fontSize: 11, fontWeight: '600', color: COLORS.ink },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  kpiHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  kpiIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  kpiSub: { fontSize: 10.5, fontWeight: '600', color: COLORS.muted },
-  kpiVal: { fontSize: 22, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.4 },
-  kpiLbl: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  vitalsGrid: { flexDirection: 'row', alignItems: 'center' },
-  vitalItem: { flex: 1, alignItems: 'center' },
-  vitalDivider: { width: 1, height: 36, backgroundColor: COLORS.border },
-  vitalLbl: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
-  vitalVal: { fontSize: 18, fontWeight: '800', color: COLORS.ink, marginTop: 3 },
-  vitalUnit: { fontSize: 10.5, color: COLORS.muted },
+  bellDot: {
+    position: 'absolute',
+    top: 11,
+    right: 12,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.rose,
+  },
+  actionsRow: { gap: 10, paddingBottom: 16 },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: 999,
+  },
+  actionChipTxt: { fontSize: 13, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink },
-  itemMeta: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  aptFooter: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.borderLight },
-  insightBody: { fontSize: 13, color: COLORS.inkSecondary, lineHeight: 19, marginTop: 8 },
+  cardEyebrow: { fontSize: 11, fontWeight: '700', color: COLORS.muted, letterSpacing: 0.8 },
+  scoreBig: { fontSize: 28, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.6, marginTop: 2 },
+  scoreDenom: { fontSize: 15, fontWeight: '600', color: COLORS.muted },
+  bentoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  bentoIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  bentoSub: { fontSize: 11, fontWeight: '600', color: COLORS.muted },
+  bentoVal: { fontSize: 24, fontWeight: '800', color: COLORS.ink, marginTop: 12, letterSpacing: -0.5 },
+  bentoLbl: { fontSize: 12.5, color: COLORS.muted, marginTop: 2, fontWeight: '600' },
+  vitalsRow: { flexDirection: 'row', alignItems: 'center' },
+  vitalCell: { flex: 1, alignItems: 'center', gap: 3 },
+  vitalDiv: { width: 1, height: 42, backgroundColor: COLORS.divider },
+  vitalVal: { fontSize: 18, fontWeight: '800', color: COLORS.ink, marginTop: 2 },
+  vitalLbl: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
+  docTitle: { fontSize: 15.5, fontWeight: '700', color: COLORS.ink },
+  docSub: { fontSize: 12.5, color: COLORS.muted, marginTop: 2 },
+  aptTime: { fontSize: 12.5, color: COLORS.inkSecondary, marginTop: 12, fontWeight: '600' },
+  insightTxt: { fontSize: 13.5, color: COLORS.inkSecondary, lineHeight: 20, marginTop: 10 },
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,33 +13,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { authApi } from '../api/endpoints';
-import { COLORS, SHADOW } from '../theme/theme';
+import { COLORS } from '../theme/theme';
 import { useResponsive } from '../theme/responsive';
-import { InlineAlert, InputField, PrimaryButton } from '../components/UI';
+import { ActionButton, BannerAlert, FilledInput } from '../components/UI';
 
 const DEMO_ACCOUNTS = [
-  { label: 'Patient', sub: 'Ahmed Khan', email: 'patient@demo.com', pass: 'demo123', icon: 'person-outline' as const },
-  { label: 'Clinician', sub: 'Dr. Abdul Baqi', email: 'dr.abdul.baqi@healthsphere.pk', pass: 'HealthSphere@2026', icon: 'medkit-outline' as const },
-  { label: 'Admin', sub: 'Ops & Ledger', email: 'ops.admin@healthsphere.pk', pass: 'HealthSphere@2026', icon: 'shield-checkmark-outline' as const },
+  { label: 'Patient', email: 'patient@demo.com', pass: 'demo123' },
+  { label: 'Doctor (AKUH)', email: 'dr.abdul.baqi@healthsphere.pk', pass: 'HealthSphere@2026' },
+  { label: 'Admin', email: 'ops.admin@healthsphere.pk', pass: 'HealthSphere@2026' },
 ];
 
 const GENDERS = ['Male', 'Female', 'Other'] as const;
 
+/** Modern full-screen native mobile Auth experience (Apple Health / One Medical standard) */
 export default function LoginScreen() {
   const { login, register } = useAuth();
-  const { isTablet, horizontalPadding } = useResponsive();
+  const { isTablet } = useResponsive();
 
   const [view, setView] = useState<'login' | 'register' | 'forgot'>('login');
   const [role, setRole] = useState<'patient' | 'clinician'>('patient');
+  const [showDemo, setShowDemo] = useState(false);
 
-  // Shared auth fields
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
 
-  // Registration profile fields (exact parity with Web LoginPage.tsx)
   const [fullName, setFullName] = useState('');
   const [city, setCity] = useState('Karachi');
   const [dob, setDob] = useState('1996-05-15');
@@ -46,7 +47,6 @@ export default function LoginScreen() {
   const [specialty, setSpecialty] = useState('');
   const [facilityName, setFacilityName] = useState('');
 
-  // Status
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +67,7 @@ export default function LoginScreen() {
     try {
       await login(email.trim(), password);
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Unable to sign in.';
+      const msg = err?.response?.data?.message || err?.message || 'Invalid email or password.';
       setError(Array.isArray(msg) ? msg.join(' ') : String(msg));
     } finally {
       setBusy(false);
@@ -81,15 +81,15 @@ export default function LoginScreen() {
         : !specialty.trim() || !facilityName.trim();
 
     if (!fullName.trim() || !email.trim() || !password.trim() || !confirmPassword.trim() || missingProfile) {
-      setError('Please complete all required fields to create your account.');
+      setError('Please fill in all required fields to continue.');
       return;
     }
     if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+      setError('Password must be at least 6 characters.');
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match. Please re-enter.');
+      setError('Passwords do not match.');
       return;
     }
 
@@ -107,7 +107,7 @@ export default function LoginScreen() {
           : { specialty: specialty.trim(), facilityName: facilityName.trim() }),
       });
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Registration failed.';
+      const msg = err?.response?.data?.message || err?.message || 'Unable to create account.';
       setError(Array.isArray(msg) ? msg.join(' ') : String(msg));
     } finally {
       setBusy(false);
@@ -141,8 +141,7 @@ export default function LoginScreen() {
     try {
       await login(accEmail, accPass);
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Demo sign in failed.';
-      setError(Array.isArray(msg) ? msg.join(' ') : String(msg));
+      setError(err?.response?.data?.message || 'Unable to sign in.');
     } finally {
       setBusy(false);
     }
@@ -152,255 +151,237 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingHorizontal: horizontalPadding }]}
+          contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.wrap, isTablet && { maxWidth: 460 }]}>
-            {/* Exact Web AuthPageShell Brand Header */}
-            <View style={styles.brandHeader}>
-              <View style={styles.brandBadge}>
-                <Ionicons name="pulse" size={22} color="#FFFFFF" />
-              </View>
-              <Text style={styles.brandWord}>
-                Health<Text style={{ color: COLORS.accent }}>Sphere</Text>
+          <View style={[styles.container, isTablet && { maxWidth: 440 }]}>
+            {/* Clean Native Brand Header */}
+            <View style={styles.topRow}>
+              <Image source={require('../../assets/icon.png')} style={styles.logo} />
+              <Text style={styles.brand}>
+                Health<Text style={{ color: COLORS.primary }}>Sphere</Text>
               </Text>
             </View>
 
-            {/* Clean Architectural White Surface Card (Exact mirror of Web Auth card) */}
-            <View style={[styles.card, SHADOW.elevated]}>
-              {view !== 'forgot' ? (
-                <>
-                  {/* Segmented Login / Register Tabs */}
-                  <View style={styles.tabBar}>
-                    <TouchableOpacity
-                      onPress={() => switchView('login')}
-                      style={[styles.tabBtn, view === 'login' && styles.tabBtnActive]}
-                    >
-                      <Text style={[styles.tabText, view === 'login' && styles.tabTextActive]}>Sign In</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => switchView('register')}
-                      style={[styles.tabBtn, view === 'register' && styles.tabBtnActive]}
-                    >
-                      <Text style={[styles.tabText, view === 'register' && styles.tabTextActive]}>Create Account</Text>
-                    </TouchableOpacity>
-                  </View>
+            {view === 'forgot' ? (
+              <TouchableOpacity onPress={() => switchView('login')} style={styles.backBtn}>
+                <Ionicons name="arrow-back" size={18} color={COLORS.primary} />
+                <Text style={styles.backTxt}>Back to Sign In</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.segment}>
+                <TouchableOpacity
+                  onPress={() => switchView('login')}
+                  style={[styles.segBtn, view === 'login' && styles.segBtnActive]}
+                >
+                  <Text style={[styles.segTxt, view === 'login' && styles.segTxtActive]}>Sign In</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => switchView('register')}
+                  style={[styles.segBtn, view === 'register' && styles.segBtnActive]}
+                >
+                  <Text style={[styles.segTxt, view === 'register' && styles.segTxtActive]}>Create Account</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
-                  <Text style={styles.cardTitle}>
-                    {view === 'login' ? 'Welcome back' : 'Create your account'}
-                  </Text>
-                  <Text style={styles.cardSub}>
-                    {view === 'login'
-                      ? 'Sign in to access your unified clinical records, AI care, and appointments.'
-                      : 'Register as a patient or clinician to connect with Pakistan’s clinical network.'}
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <TouchableOpacity onPress={() => switchView('login')} style={styles.backLink}>
-                    <Ionicons name="arrow-back" size={16} color={COLORS.primary} />
-                    <Text style={styles.backLinkText}>Back to Sign In</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.cardTitle}>Reset your password</Text>
-                  <Text style={styles.cardSub}>
-                    Enter your registered email and we will send password recovery instructions.
-                  </Text>
-                </>
-              )}
+            <Text style={styles.headline}>
+              {view === 'login'
+                ? 'Welcome back'
+                : view === 'register'
+                  ? 'Create your account'
+                  : 'Reset password'}
+            </Text>
+            <Text style={styles.sub}>
+              {view === 'login'
+                ? 'Access your medical records, bilingual AI guidance, and verified doctors.'
+                : view === 'register'
+                  ? 'Join as a patient or clinician in seconds.'
+                  : 'We will send recovery instructions to your registered email.'}
+            </Text>
 
-              {error ? <InlineAlert message={error} tone="red" /> : null}
-              {notice ? <InlineAlert message={notice} tone="green" /> : null}
+            {error ? <BannerAlert message={error} tone="rose" /> : null}
+            {notice ? <BannerAlert message={notice} tone="emerald" /> : null}
 
-              {view === 'forgot' ? (
-                <>
-                  <InputField
-                    label="Email Address"
-                    icon="mail-outline"
-                    value={email}
-                    onChangeText={setEmail}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    placeholder="name@healthsphere.pk"
-                  />
-                  <PrimaryButton
-                    title="Send Reset Instructions"
-                    icon="send-outline"
-                    onPress={handleForgot}
-                    loading={busy}
-                    style={{ marginTop: 4 }}
-                  />
-                </>
-              ) : (
-                <>
-                  {view === 'register' && (
-                    <>
-                      {/* Role Selector (Patient vs Clinician — exact Web parity) */}
-                      <Text style={styles.fieldLabel}>Account Type</Text>
-                      <View style={styles.roleRow}>
-                        {(['patient', 'clinician'] as const).map((r) => {
-                          const active = role === r;
-                          return (
+            {view === 'forgot' ? (
+              <>
+                <FilledInput
+                  label="Email Address"
+                  icon="mail-outline"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  placeholder="you@example.com"
+                />
+                <ActionButton title="Send Reset Link" onPress={handleForgot} loading={busy} style={{ marginTop: 6 }} />
+              </>
+            ) : (
+              <>
+                {view === 'register' && (
+                  <>
+                    <Text style={styles.roleLbl}>I am registering as</Text>
+                    <View style={styles.roleRow}>
+                      {(['patient', 'clinician'] as const).map((r) => {
+                        const active = role === r;
+                        return (
+                          <TouchableOpacity
+                            key={r}
+                            onPress={() => setRole(r)}
+                            style={[styles.roleChip, active && styles.roleChipActive]}
+                          >
+                            <Ionicons
+                              name={r === 'patient' ? 'person' : 'medkit'}
+                              size={16}
+                              color={active ? COLORS.primary : COLORS.muted}
+                            />
+                            <Text style={[styles.roleTxt, active && styles.roleTxtActive]}>
+                              {r === 'patient' ? 'Patient' : 'Doctor'}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <FilledInput
+                      label="Full Name"
+                      icon="person-outline"
+                      value={fullName}
+                      onChangeText={setFullName}
+                      placeholder={role === 'patient' ? 'e.g. Hamza Qureshi' : 'e.g. Dr. Sana Tariq'}
+                    />
+
+                    <FilledInput
+                      label="City"
+                      icon="location-outline"
+                      value={city}
+                      onChangeText={setCity}
+                      placeholder="Karachi, Lahore, or Islamabad"
+                    />
+
+                    {role === 'patient' ? (
+                      <>
+                        <FilledInput
+                          label="Date of Birth (YYYY-MM-DD)"
+                          icon="calendar-outline"
+                          value={dob}
+                          onChangeText={setDob}
+                          placeholder="1996-05-15"
+                        />
+                        <Text style={styles.roleLbl}>Gender</Text>
+                        <View style={styles.roleRow}>
+                          {GENDERS.map((g) => (
                             <TouchableOpacity
-                              key={r}
-                              onPress={() => setRole(r)}
-                              style={[styles.roleOption, active && styles.roleOptionActive]}
+                              key={g}
+                              onPress={() => setGender(g)}
+                              style={[styles.roleChip, gender === g && styles.roleChipActive]}
                             >
-                              <Ionicons
-                                name={r === 'patient' ? 'person-outline' : 'medkit-outline'}
-                                size={16}
-                                color={active ? COLORS.primary : COLORS.muted}
-                              />
-                              <Text style={[styles.roleOptionText, active && styles.roleOptionTextActive]}>
-                                {r === 'patient' ? 'Patient' : 'Clinician'}
-                              </Text>
+                              <Text style={[styles.roleTxt, gender === g && styles.roleTxtActive]}>{g}</Text>
                             </TouchableOpacity>
-                          );
-                        })}
-                      </View>
+                          ))}
+                        </View>
+                      </>
+                    ) : (
+                      <>
+                        <FilledInput
+                          label="Medical Specialty"
+                          icon="medkit-outline"
+                          value={specialty}
+                          onChangeText={setSpecialty}
+                          placeholder="e.g. Cardiology"
+                        />
+                        <FilledInput
+                          label="Hospital or Clinic"
+                          icon="business-outline"
+                          value={facilityName}
+                          onChangeText={setFacilityName}
+                          placeholder="e.g. Aga Khan University Hospital"
+                        />
+                      </>
+                    )}
+                  </>
+                )}
 
-                      <InputField
-                        label="Full Name"
-                        icon="person-outline"
-                        value={fullName}
-                        onChangeText={setFullName}
-                        placeholder={role === 'patient' ? 'e.g. Hamza Qureshi' : 'e.g. Dr. Sana Tariq'}
-                      />
+                <FilledInput
+                  label="Email Address"
+                  icon="mail-outline"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  placeholder="you@example.com"
+                />
 
-                      <InputField
-                        label="City"
-                        icon="location-outline"
-                        value={city}
-                        onChangeText={setCity}
-                        placeholder="Karachi / Lahore / Islamabad"
-                      />
+                <FilledInput
+                  label="Password"
+                  icon="lock-closed-outline"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPass}
+                  placeholder="Enter your password"
+                  rightSlot={
+                    <TouchableOpacity onPress={() => setShowPass(!showPass)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                      <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={19} color={COLORS.muted} />
+                    </TouchableOpacity>
+                  }
+                />
 
-                      {role === 'patient' ? (
-                        <>
-                          <InputField
-                            label="Date of Birth (YYYY-MM-DD)"
-                            icon="calendar-outline"
-                            value={dob}
-                            onChangeText={setDob}
-                            placeholder="1996-05-15"
-                          />
-                          <Text style={styles.fieldLabel}>Gender</Text>
-                          <View style={styles.genderRow}>
-                            {GENDERS.map((g) => (
-                              <TouchableOpacity
-                                key={g}
-                                onPress={() => setGender(g)}
-                                style={[styles.genderChip, gender === g && styles.genderChipActive]}
-                              >
-                                <Text style={[styles.genderText, gender === g && styles.genderTextActive]}>
-                                  {g}
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        </>
-                      ) : (
-                        <>
-                          <InputField
-                            label="Medical Specialty"
-                            icon="medkit-outline"
-                            value={specialty}
-                            onChangeText={setSpecialty}
-                            placeholder="e.g. Cardiology, Dermatology"
-                          />
-                          <InputField
-                            label="Hospital / Clinic Name"
-                            icon="business-outline"
-                            value={facilityName}
-                            onChangeText={setFacilityName}
-                            placeholder="e.g. Aga Khan University Hospital"
-                          />
-                        </>
-                      )}
-                    </>
-                  )}
-
-                  <InputField
-                    label="Email Address"
-                    icon="mail-outline"
-                    value={email}
-                    onChangeText={setEmail}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    placeholder="name@healthsphere.pk"
-                  />
-
-                  <InputField
-                    label="Password"
+                {view === 'register' && (
+                  <FilledInput
+                    label="Confirm Password"
                     icon="lock-closed-outline"
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry={!showPass}
-                    placeholder="Enter password"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPass}
+                    placeholder="Re-enter your password"
                     rightSlot={
-                      <TouchableOpacity onPress={() => setShowPass(!showPass)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                        <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.muted} />
+                      <TouchableOpacity onPress={() => setShowConfirmPass(!showConfirmPass)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <Ionicons name={showConfirmPass ? 'eye-off-outline' : 'eye-outline'} size={19} color={COLORS.muted} />
                       </TouchableOpacity>
                     }
                   />
+                )}
 
-                  {view === 'register' && (
-                    <InputField
-                      label="Confirm Password"
-                      icon="lock-closed-outline"
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      secureTextEntry={!showConfirmPass}
-                      placeholder="Re-enter password"
-                      rightSlot={
-                        <TouchableOpacity onPress={() => setShowConfirmPass(!showConfirmPass)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                          <Ionicons name={showConfirmPass ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.muted} />
-                        </TouchableOpacity>
-                      }
-                    />
-                  )}
+                {view === 'login' && (
+                  <TouchableOpacity onPress={() => switchView('forgot')} style={styles.forgotBtn}>
+                    <Text style={styles.forgotTxt}>Forgot password?</Text>
+                  </TouchableOpacity>
+                )}
 
-                  {view === 'login' && (
-                    <TouchableOpacity onPress={() => switchView('forgot')} style={styles.forgotLink}>
-                      <Text style={styles.forgotText}>Forgot password?</Text>
+                <ActionButton
+                  title={view === 'login' ? 'Sign In' : 'Create Account'}
+                  onPress={view === 'login' ? handleLogin : handleRegister}
+                  loading={busy}
+                  style={{ marginTop: 8 }}
+                />
+
+                {view === 'login' && (
+                  <View style={styles.demoWrap}>
+                    <TouchableOpacity onPress={() => setShowDemo(!showDemo)} style={styles.demoToggle}>
+                      <Text style={styles.demoToggleTxt}>
+                        {showDemo ? 'Hide demo accounts' : 'Explore with a demo account'}
+                      </Text>
+                      <Ionicons name={showDemo ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.muted} />
                     </TouchableOpacity>
-                  )}
-
-                  <PrimaryButton
-                    title={view === 'login' ? 'Sign In' : 'Create Account'}
-                    icon={view === 'login' ? 'arrow-forward' : 'checkmark-circle-outline'}
-                    onPress={view === 'login' ? handleLogin : handleRegister}
-                    loading={busy}
-                    style={{ marginTop: 6 }}
-                  />
-
-                  {view === 'login' && (
-                    <View style={styles.demoSection}>
-                      <Text style={styles.demoLabel}>One-tap live cloud demo accounts</Text>
-                      <View style={styles.demoGrid}>
+                    {showDemo && (
+                      <View style={styles.demoRow}>
                         {DEMO_ACCOUNTS.map((acc) => (
                           <TouchableOpacity
                             key={acc.email}
                             disabled={busy}
                             onPress={() => quickLogin(acc.email, acc.pass)}
-                            activeOpacity={0.75}
-                            style={styles.demoBtn}
+                            style={styles.demoPill}
                           >
-                            <Ionicons name={acc.icon} size={16} color={COLORS.primary} />
-                            <Text style={styles.demoTitle}>{acc.label}</Text>
-                            <Text style={styles.demoSub} numberOfLines={1}>{acc.sub}</Text>
+                            <Text style={styles.demoPillTxt}>{acc.label}</Text>
                           </TouchableOpacity>
                         ))}
                       </View>
-                    </View>
-                  )}
-                </>
-              )}
-            </View>
-
-            <Text style={styles.legalNote}>
-              Encrypted End-to-End • Patient-Controlled Consent • UBIT 2026
-            </Text>
+                    )}
+                  </View>
+                )}
+              </>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -409,151 +390,57 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bgAuth },
+  safe: { flex: 1, backgroundColor: COLORS.surface },
   flex: { flex: 1 },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
-  wrap: { width: '100%', alignSelf: 'center' },
-  brandHeader: {
+  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 36 },
+  container: { width: '100%', alignSelf: 'center' },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 26 },
+  logo: { width: 42, height: 42, borderRadius: 12 },
+  brand: { fontSize: 22, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.5 },
+  segment: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginBottom: 18,
-  },
-  brandBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandWord: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: COLORS.ink,
-    letterSpacing: -0.5,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 20,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.surfaceMuted,
-    borderRadius: 12,
+    backgroundColor: COLORS.surfaceInput,
+    borderRadius: 14,
     padding: 4,
-    marginBottom: 16,
+    marginBottom: 24,
   },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 9,
-    alignItems: 'center',
-  },
-  tabBtnActive: {
-    backgroundColor: COLORS.surface,
-    ...SHADOW.surface,
-  },
-  tabText: { fontSize: 13, fontWeight: '600', color: COLORS.muted },
-  tabTextActive: { color: COLORS.ink, fontWeight: '700' },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.ink,
-    letterSpacing: -0.3,
-  },
-  cardSub: {
-    fontSize: 13,
-    color: COLORS.muted,
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 19,
-  },
-  backLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 12,
-  },
-  backLinkText: { fontSize: 13, fontWeight: '600', color: COLORS.primary },
-  fieldLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.inkSecondary,
-    marginBottom: 6,
-  },
-  roleRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  roleOption: {
+  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
+  segBtnActive: { backgroundColor: COLORS.surface },
+  segTxt: { fontSize: 13.5, fontWeight: '700', color: COLORS.muted },
+  segTxtActive: { color: COLORS.ink },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 20 },
+  backTxt: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  headline: { fontSize: 28, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.6 },
+  sub: { fontSize: 14.5, color: COLORS.muted, marginTop: 6, marginBottom: 24, lineHeight: 21 },
+  roleLbl: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkSecondary, marginBottom: 8, marginLeft: 2 },
+  roleRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  roleChip: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+    paddingVertical: 11,
+    borderRadius: 14,
+    backgroundColor: COLORS.surfaceInput,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  roleChipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
+  roleTxt: { fontSize: 13.5, fontWeight: '700', color: COLORS.muted },
+  roleTxtActive: { color: COLORS.primary },
+  forgotBtn: { alignSelf: 'flex-end', marginTop: -4, marginBottom: 14 },
+  forgotTxt: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
+  demoWrap: { marginTop: 26, alignItems: 'center' },
+  demoToggle: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6 },
+  demoToggleTxt: { fontSize: 13, fontWeight: '600', color: COLORS.muted },
+  demoRow: { flexDirection: 'row', gap: 8, marginTop: 10, width: '100%' },
+  demoPill: {
+    flex: 1,
+    backgroundColor: COLORS.primarySoft,
     paddingVertical: 10,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.borderInput,
-    backgroundColor: COLORS.surfaceAlt,
-  },
-  roleOptionActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primarySoft,
-  },
-  roleOptionText: { fontSize: 13, fontWeight: '600', color: COLORS.muted },
-  roleOptionTextActive: { color: COLORS.primary, fontWeight: '700' },
-  genderRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  genderChip: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.borderInput,
-    backgroundColor: COLORS.surface,
     alignItems: 'center',
   },
-  genderChipActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primarySoft,
-  },
-  genderText: { fontSize: 12.5, fontWeight: '600', color: COLORS.muted },
-  genderTextActive: { color: COLORS.primary, fontWeight: '700' },
-  forgotLink: { alignSelf: 'flex-end', marginTop: -4, marginBottom: 12 },
-  forgotText: { fontSize: 12.5, fontWeight: '600', color: COLORS.primary },
-  demoSection: {
-    marginTop: 18,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-  },
-  demoLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.muted,
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  demoGrid: { flexDirection: 'row', gap: 8 },
-  demoBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceAlt,
-    gap: 3,
-  },
-  demoTitle: { fontSize: 12, fontWeight: '700', color: COLORS.ink },
-  demoSub: { fontSize: 10, color: COLORS.muted },
-  legalNote: {
-    textAlign: 'center',
-    fontSize: 11.5,
-    color: COLORS.muted,
-    marginTop: 18,
-  },
+  demoPillTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
 });

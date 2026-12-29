@@ -12,14 +12,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { adminApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
 import {
-  Badge,
-  Card,
-  EmptyState,
-  PageHero,
-  PrimaryButton,
+  ActionButton,
+  EmptyView,
+  MobileHeader,
   ScreenContainer,
-  SectionHeader,
-  TopBar,
+  SectionTitle,
+  StatusPill,
+  SurfaceCard,
 } from '../components/UI';
 
 export default function AdminHomeScreen() {
@@ -51,7 +50,7 @@ export default function AdminHomeScreen() {
 
   const settle = async (id: string) => {
     try {
-      await adminApi.settleCommission(id, 'Settled via HealthSphere Mobile Admin');
+      await adminApi.settleCommission(id, 'Settled via HealthSphere Mobile');
       Alert.alert('Settled', 'Commission payout marked as settled.');
       load();
     } catch {
@@ -67,7 +66,7 @@ export default function AdminHomeScreen() {
         Alert.alert('Updated', `Global platform commission set to ${nextRate}%.`);
         load();
       })
-      .catch(() => Alert.alert('Error', 'Could not update commission setting.'));
+      .catch(() => Alert.alert('Error', 'Could not update commission rate.'));
   };
 
   return (
@@ -76,29 +75,19 @@ export default function AdminHomeScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor={COLORS.primary}
-            onRefresh={() => {
-              setRefreshing(true);
-              load();
-            }}
-          />
+          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(); }} />
         }
       >
         <ScreenContainer>
-          <TopBar roleLabel="Admin" />
-
-          <PageHero
-            title="Platform Operations"
-            subtitle={`Global Commission Rate: ${settings?.commissionRatePct ?? 15}% (${settings?.currency || 'PKR'})`}
-            badge="Governance & Ledger"
-            footer={
-              <PrimaryButton
-                title={`Switch Commission Rate (${(settings?.commissionRatePct ?? 15) === 15 ? '15% → 12%' : '12% → 15%'})`}
-                variant="secondary"
+          <MobileHeader
+            eyebrow="Admin Governance"
+            title="Operations"
+            subtitle={`Active Commission: ${settings?.commissionRatePct ?? 15}% (${settings?.currency || 'PKR'})`}
+            right={
+              <ActionButton
+                title={`${(settings?.commissionRatePct ?? 15) === 15 ? '15% → 12%' : '12% → 15%'}`}
+                variant="tonal"
                 size="sm"
-                icon="options-outline"
                 onPress={toggleRate}
               />
             }
@@ -109,52 +98,44 @@ export default function AdminHomeScreen() {
           ) : (
             <>
               <View style={styles.grid}>
-                <Card style={styles.statCard}>
-                  <Text style={styles.statLbl}>Live Users</Text>
+                <SurfaceCard style={styles.statCard}>
+                  <Text style={styles.statLbl}>Total Users</Text>
                   <Text style={styles.statVal}>{metrics?.totals?.users ?? metrics?.users ?? '--'}</Text>
-                </Card>
-                <Card style={styles.statCard}>
-                  <Text style={styles.statLbl}>Clinicians</Text>
+                </SurfaceCard>
+                <SurfaceCard style={styles.statCard}>
+                  <Text style={styles.statLbl}>Doctors</Text>
                   <Text style={styles.statVal}>{metrics?.totals?.clinicians ?? metrics?.clinicians ?? '--'}</Text>
-                </Card>
-                <Card style={styles.statCard}>
+                </SurfaceCard>
+                <SurfaceCard style={styles.statCard}>
                   <Text style={styles.statLbl}>Hospitals &amp; Labs</Text>
                   <Text style={styles.statVal}>{metrics?.totals?.facilities ?? metrics?.facilities ?? '--'}</Text>
-                </Card>
-                <Card style={styles.statCard}>
-                  <Text style={styles.statLbl}>Ledger Entries</Text>
+                </SurfaceCard>
+                <SurfaceCard style={styles.statCard}>
+                  <Text style={styles.statLbl}>Ledgers</Text>
                   <Text style={[styles.statVal, { color: COLORS.primary }]}>{commissions.length}</Text>
-                </Card>
+                </SurfaceCard>
               </View>
 
-              <SectionHeader title="Commission Ledgers (PKR)" />
+              <SectionTitle title="Commission Ledgers (PKR)" />
               {commissions.length === 0 ? (
-                <Card>
-                  <EmptyState title="No commission ledgers yet" icon="receipt-outline" />
-                </Card>
+                <SurfaceCard><EmptyView icon="receipt-outline" title="No ledger entries yet" /></SurfaceCard>
               ) : (
                 commissions.slice(0, 12).map((l) => (
-                  <Card key={l.id}>
+                  <SurfaceCard key={l.id}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.itemTitle}>{l.clinician?.fullName || 'Clinician Payout'}</Text>
-                      <Badge
+                      <Text style={styles.title}>{l.clinician?.fullName || 'Clinician Payout'}</Text>
+                      <StatusPill
                         label={l.status}
-                        tone={l.status === 'settled' ? 'green' : l.status === 'earned' ? 'blue' : 'amber'}
+                        tone={l.status === 'settled' ? 'emerald' : l.status === 'earned' ? 'sky' : 'amber'}
                       />
                     </View>
                     <Text style={styles.meta}>
                       Gross: PKR {l.grossAmount} · Platform ({l.commissionRate}%): PKR {l.commissionAmount} · Payout: PKR {l.clinicianPayout}
                     </Text>
                     {l.status === 'earned' && (
-                      <PrimaryButton
-                        title="Mark Payout Settled"
-                        size="sm"
-                        icon="checkmark-circle-outline"
-                        onPress={() => settle(l.id)}
-                        style={{ marginTop: 10 }}
-                      />
+                      <ActionButton title="Mark Payout Settled" size="sm" onPress={() => settle(l.id)} style={{ marginTop: 12 }} />
                     )}
-                  </Card>
+                  </SurfaceCard>
                 ))
               )}
             </>
@@ -167,12 +148,12 @@ export default function AdminHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 24 },
+  scroll: { paddingBottom: 28 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  statCard: { width: '48.2%', padding: 14 },
-  statLbl: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted },
-  statVal: { fontSize: 20, fontWeight: '800', color: COLORS.ink, marginTop: 4 },
+  statCard: { width: '48%', padding: 16, marginBottom: 12 },
+  statLbl: { fontSize: 12, fontWeight: '600', color: COLORS.muted },
+  statVal: { fontSize: 22, fontWeight: '800', color: COLORS.ink, marginTop: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
+  title: { fontSize: 15.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
+  meta: { fontSize: 12.5, color: COLORS.muted, marginTop: 4 },
 });

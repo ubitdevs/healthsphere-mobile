@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -28,7 +28,7 @@ export function ScreenContainer({
           width: '100%',
           maxWidth: contentMaxWidth,
           alignSelf: 'center',
-          paddingHorizontal: horizontalPadding,
+          paddingHorizontal: Math.max(horizontalPadding, 18),
         },
         style,
       ]}
@@ -38,94 +38,55 @@ export function ScreenContainer({
   );
 }
 
-/** Exact mobile equivalent of Web DashboardLayout top header bar */
-export function TopBar({
-  roleLabel,
-  onBellPress,
-  rightAction,
-}: {
-  roleLabel?: string;
-  onBellPress?: () => void;
-  rightAction?: React.ReactNode;
-}) {
-  return (
-    <View style={styles.topBar}>
-      <View style={styles.brandRow}>
-        <View style={styles.brandIcon}>
-          <Ionicons name="pulse" size={18} color="#FFFFFF" />
-        </View>
-        <Text style={styles.brandWord}>
-          Health<Text style={{ color: COLORS.accent }}>Sphere</Text>
-        </Text>
-        {roleLabel ? (
-          <View style={styles.rolePill}>
-            <Text style={styles.rolePillText}>{roleLabel}</Text>
-          </View>
-        ) : null}
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {rightAction}
-        {onBellPress ? (
-          <TouchableOpacity onPress={onBellPress} style={styles.iconBtn} activeOpacity={0.75}>
-            <Ionicons name="notifications-outline" size={19} color={COLORS.inkSecondary} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-/** Exact mobile equivalent of Web DashboardPageHero.tsx — calm white architectural card */
-export function PageHero({
-  title,
-  subtitle,
-  badge,
-  right,
-  footer,
-}: {
-  title: string;
-  subtitle: string;
-  badge?: string;
-  right?: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
-  return (
-    <View style={[styles.heroCard, SHADOW.surface]}>
-      <View style={styles.heroRow}>
-        <View style={{ flex: 1 }}>
-          {badge ? (
-            <View style={{ marginBottom: 6, alignSelf: 'flex-start' }}>
-              <Badge label={badge} tone="teal" />
-            </View>
-          ) : null}
-          <Text style={styles.heroTitle}>{title}</Text>
-          <Text style={styles.heroSub}>{subtitle}</Text>
-        </View>
-        {right ? <View style={{ marginLeft: 12 }}>{right}</View> : null}
-      </View>
-      {footer ? <View style={styles.heroFooter}>{footer}</View> : null}
-    </View>
-  );
-}
-
-export function Card({
+/** Modern borderless elevated surface card (Apple Health / Revolut style) */
+export function SurfaceCard({
   children,
   style,
+  padded = true,
 }: {
   children: React.ReactNode;
   style?: ViewStyle;
+  padded?: boolean;
 }) {
-  return <View style={[styles.card, SHADOW.surface, style]}>{children}</View>;
+  return (
+    <View style={[styles.surfaceCard, SHADOW.soft, padded && { padding: 18 }, style]}>
+      {children}
+    </View>
+  );
 }
 
-export function AvatarMedallion({
+/** Clean native mobile page header — large bold typography, no clunky outer box */
+export function MobileHeader({
+  eyebrow,
+  title,
+  subtitle,
+  right,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+}) {
+  return (
+    <View style={styles.header}>
+      <View style={{ flex: 1 }}>
+        {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+        <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
+        {subtitle ? <Text style={styles.headerSub} numberOfLines={2}>{subtitle}</Text> : null}
+      </View>
+      {right ? <View style={{ marginLeft: 12 }}>{right}</View> : null}
+    </View>
+  );
+}
+
+export function AvatarCircle({
   name,
-  size = 42,
+  size = 46,
   tone = 'teal',
 }: {
   name: string;
   size?: number;
-  tone?: 'teal' | 'blue' | 'purple' | 'amber';
+  tone?: 'teal' | 'sky' | 'indigo' | 'amber';
 }) {
   const initials =
     name
@@ -137,11 +98,11 @@ export function AvatarMedallion({
       .map((w) => w[0]?.toUpperCase())
       .join('') || 'HS';
 
-  const map = {
-    teal: { bg: COLORS.primarySoft, fg: COLORS.primary, bd: COLORS.primaryRing },
-    blue: { bg: COLORS.infoBg, fg: COLORS.info, bd: COLORS.infoBorder },
-    purple: { bg: COLORS.purpleBg, fg: COLORS.purple, bd: COLORS.purpleBorder },
-    amber: { bg: COLORS.warningBg, fg: COLORS.warning, bd: COLORS.warningBorder },
+  const palette = {
+    teal: { bg: COLORS.primarySoft, fg: COLORS.primary },
+    sky: { bg: COLORS.skyBg, fg: COLORS.sky },
+    indigo: { bg: COLORS.indigoBg, fg: COLORS.indigo },
+    amber: { bg: COLORS.amberBg, fg: COLORS.amber },
   }[tone];
 
   return (
@@ -149,16 +110,39 @@ export function AvatarMedallion({
       style={{
         width: size,
         height: size,
-        borderRadius: 12,
-        backgroundColor: map.bg,
-        borderWidth: 1,
-        borderColor: map.bd,
+        borderRadius: size / 2,
+        backgroundColor: palette.bg,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: map.fg, fontWeight: '700', fontSize: Math.round(size * 0.36) }}>
+      <Text style={{ color: palette.fg, fontWeight: '800', fontSize: Math.round(size * 0.36) }}>
         {initials}
+      </Text>
+    </View>
+  );
+}
+
+export function StatusPill({
+  label,
+  tone = 'teal',
+}: {
+  label: string;
+  tone?: 'teal' | 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo';
+}) {
+  const map = {
+    teal: { bg: COLORS.primarySoft, fg: COLORS.primary },
+    emerald: { bg: COLORS.emeraldBg, fg: COLORS.emerald },
+    amber: { bg: COLORS.amberBg, fg: COLORS.amber },
+    rose: { bg: COLORS.roseBg, fg: COLORS.rose },
+    sky: { bg: COLORS.skyBg, fg: COLORS.sky },
+    indigo: { bg: COLORS.indigoBg, fg: COLORS.indigo },
+  }[tone];
+
+  return (
+    <View style={[styles.pill, { backgroundColor: map.bg }]}>
+      <Text style={[styles.pillText, { color: map.fg }]} numberOfLines={1}>
+        {label}
       </Text>
     </View>
   );
@@ -175,46 +159,21 @@ export function ProgressBar({
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
   return (
-    <View style={[styles.barTrack, { height, borderRadius: height }]}>
+    <View style={[styles.track, { height, borderRadius: height }]}>
       <View style={{ width: `${pct}%`, height, borderRadius: height, backgroundColor: color }} />
     </View>
   );
 }
 
-export function Badge({
-  label,
-  tone = 'teal',
-}: {
-  label: string;
-  tone?: 'teal' | 'green' | 'amber' | 'red' | 'blue' | 'purple';
-}) {
-  const map = {
-    teal: { bg: COLORS.primarySoft, fg: COLORS.primary, bd: COLORS.primaryRing },
-    green: { bg: COLORS.successBg, fg: COLORS.success, bd: COLORS.successBorder },
-    amber: { bg: COLORS.warningBg, fg: COLORS.warning, bd: COLORS.warningBorder },
-    red: { bg: COLORS.dangerBg, fg: COLORS.danger, bd: COLORS.dangerBorder },
-    blue: { bg: COLORS.infoBg, fg: COLORS.info, bd: COLORS.infoBorder },
-    purple: { bg: COLORS.purpleBg, fg: COLORS.purple, bd: COLORS.purpleBorder },
-  }[tone];
-
-  return (
-    <View style={[styles.badge, { backgroundColor: map.bg, borderColor: map.bd }]}>
-      <Text style={[styles.badgeText, { color: map.fg }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-/** Exact flat architectural button matching Web .btn-primary / .btn-secondary */
-export function PrimaryButton({
+/** 50px modern tactile mobile button */
+export function ActionButton({
   title,
   onPress,
   loading,
   disabled,
   icon,
   variant = 'primary',
-  size = 'md',
+  size = 'lg',
   style,
 }: {
   title: string;
@@ -222,28 +181,31 @@ export function PrimaryButton({
   loading?: boolean;
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
-  variant?: 'primary' | 'secondary' | 'danger';
-  size?: 'sm' | 'md';
+  variant?: 'primary' | 'tonal' | 'outline' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
   style?: ViewStyle;
 }) {
   const bg =
     variant === 'primary'
       ? COLORS.primary
-      : variant === 'danger'
-        ? COLORS.dangerBg
-        : COLORS.surface;
+      : variant === 'tonal'
+        ? COLORS.primarySoft
+        : variant === 'danger'
+          ? COLORS.roseBg
+          : COLORS.surface;
   const fg =
     variant === 'primary'
       ? '#FFFFFF'
-      : variant === 'danger'
-        ? COLORS.danger
-        : COLORS.inkSecondary;
-  const bd =
-    variant === 'primary'
-      ? COLORS.primary
-      : variant === 'danger'
-        ? COLORS.dangerBorder
-        : COLORS.borderInput;
+      : variant === 'tonal'
+        ? COLORS.primary
+        : variant === 'danger'
+          ? COLORS.rose
+          : COLORS.ink;
+  const borderWidth = variant === 'outline' ? 1.2 : 0;
+  const borderColor = variant === 'outline' ? '#CBD5E1' : 'transparent';
+
+  const padY = size === 'sm' ? 9 : size === 'md' ? 12 : 15;
+  const radius = size === 'sm' ? 12 : 16;
 
   return (
     <TouchableOpacity
@@ -252,8 +214,15 @@ export function PrimaryButton({
       onPress={onPress}
       style={[
         styles.btn,
-        size === 'sm' && styles.btnSm,
-        { backgroundColor: bg, borderColor: bd, opacity: disabled || loading ? 0.55 : 1 },
+        {
+          backgroundColor: bg,
+          borderWidth,
+          borderColor,
+          paddingVertical: padY,
+          borderRadius: radius,
+          opacity: disabled || loading ? 0.55 : 1,
+        },
+        variant === 'primary' && size === 'lg' && SHADOW.floating,
         style,
       ]}
     >
@@ -261,8 +230,8 @@ export function PrimaryButton({
         <ActivityIndicator color={fg} size="small" />
       ) : (
         <View style={styles.btnInner}>
-          {icon ? <Ionicons name={icon} size={size === 'sm' ? 15 : 17} color={fg} /> : null}
-          <Text style={[styles.btnText, size === 'sm' && { fontSize: 12.5 }, { color: fg }]}>
+          {icon ? <Ionicons name={icon} size={size === 'sm' ? 16 : 18} color={fg} /> : null}
+          <Text style={[styles.btnText, size === 'sm' && { fontSize: 13 }, { color: fg }]}>
             {title}
           </Text>
         </View>
@@ -271,8 +240,8 @@ export function PrimaryButton({
   );
 }
 
-/** Exact Web .input-field equivalent */
-export function InputField({
+/** Modern soft-filled mobile TextInput with active teal focus ring */
+export function FilledInput({
   label,
   icon,
   rightSlot,
@@ -283,13 +252,30 @@ export function InputField({
   icon?: keyof typeof Ionicons.glyphMap;
   rightSlot?: React.ReactNode;
 }) {
+  const [focused, setFocused] = useState(false);
+
   return (
-    <View style={{ marginBottom: 12 }}>
+    <View style={{ marginBottom: 14 }}>
       {label ? <Text style={styles.inputLabel}>{label}</Text> : null}
-      <View style={styles.inputBox}>
-        {icon ? <Ionicons name={icon} size={17} color={COLORS.placeholder} /> : null}
+      <View
+        style={[
+          styles.inputWrap,
+          focused && { backgroundColor: COLORS.surface, borderColor: COLORS.primary },
+        ]}
+      >
+        {icon ? (
+          <Ionicons name={icon} size={18} color={focused ? COLORS.primary : COLORS.muted} />
+        ) : null}
         <TextInput
           placeholderTextColor={COLORS.placeholder}
+          onFocus={(e) => {
+            setFocused(true);
+            rest.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            rest.onBlur?.(e);
+          }}
           style={[styles.inputNative, style]}
           {...rest}
         />
@@ -299,67 +285,70 @@ export function InputField({
   );
 }
 
-export function InlineAlert({
+export function BannerAlert({
   message,
-  tone = 'red',
+  tone = 'rose',
 }: {
   message: string;
-  tone?: 'red' | 'green' | 'amber' | 'blue';
+  tone?: 'rose' | 'emerald' | 'amber' | 'sky';
 }) {
   const map = {
-    red: { bg: COLORS.dangerBg, fg: COLORS.danger, bd: COLORS.dangerBorder, icon: 'alert-circle-outline' as const },
-    green: { bg: COLORS.successBg, fg: COLORS.success, bd: COLORS.successBorder, icon: 'checkmark-circle-outline' as const },
-    amber: { bg: COLORS.warningBg, fg: COLORS.warning, bd: COLORS.warningBorder, icon: 'warning-outline' as const },
-    blue: { bg: COLORS.infoBg, fg: COLORS.info, bd: COLORS.infoBorder, icon: 'information-circle-outline' as const },
+    rose: { bg: COLORS.roseBg, fg: COLORS.rose, icon: 'alert-circle' as const },
+    emerald: { bg: COLORS.emeraldBg, fg: COLORS.emerald, icon: 'checkmark-circle' as const },
+    amber: { bg: COLORS.amberBg, fg: COLORS.amber, icon: 'warning' as const },
+    sky: { bg: COLORS.skyBg, fg: COLORS.sky, icon: 'information-circle' as const },
   }[tone];
 
   return (
-    <View style={[styles.alertBox, { backgroundColor: map.bg, borderColor: map.bd }]}>
-      <Ionicons name={map.icon} size={16} color={map.fg} style={{ marginTop: 1 }} />
-      <Text style={[styles.alertText, { color: map.fg }]}>{message}</Text>
+    <View style={[styles.banner, { backgroundColor: map.bg }]}>
+      <Ionicons name={map.icon} size={18} color={map.fg} />
+      <Text style={[styles.bannerTxt, { color: map.fg }]}>{message}</Text>
     </View>
   );
 }
 
-export function SectionHeader({
+export function SectionTitle({
   title,
-  subtitle,
-  actionLabel,
+  action,
   onAction,
 }: {
   title: string;
-  subtitle?: string;
-  actionLabel?: string;
+  action?: string;
   onAction?: () => void;
 }) {
   return (
-    <View style={styles.sectionHeader}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.sectionSub}>{subtitle}</Text> : null}
-      </View>
-      {actionLabel && onAction ? (
-        <TouchableOpacity onPress={onAction} activeOpacity={0.75}>
-          <Text style={styles.sectionAction}>{actionLabel}</Text>
+    <View style={styles.secRow}>
+      <Text style={styles.secText}>{title}</Text>
+      {action && onAction ? (
+        <TouchableOpacity onPress={onAction} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Text style={styles.secAction}>{action}</Text>
         </TouchableOpacity>
       ) : null}
     </View>
   );
 }
 
-export function EmptyState({
+export function SheetHandle() {
+  return (
+    <View style={{ alignItems: 'center', marginBottom: 14 }}>
+      <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1' }} />
+    </View>
+  );
+}
+
+export function EmptyView({
+  icon = 'folder-open-outline',
   title,
   subtitle,
-  icon = 'document-text-outline',
 }: {
+  icon?: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
 }) {
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Ionicons name={icon} size={22} color={COLORS.muted} />
+        <Ionicons name={icon} size={24} color={COLORS.muted} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySub}>{subtitle}</Text> : null}
@@ -368,211 +357,137 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandWord: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.ink,
-    letterSpacing: -0.4,
-  },
-  rolePill: {
+  surfaceCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  rolePillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderRadius: 20,
     marginBottom: 14,
   },
-  heroRow: { flexDirection: 'row', alignItems: 'center' },
-  heroTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: COLORS.ink,
-    letterSpacing: -0.3,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 16,
   },
-  heroSub: {
-    fontSize: 12.5,
+  eyebrow: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 2,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: COLORS.ink,
+    letterSpacing: -0.5,
+  },
+  headerSub: {
+    fontSize: 13,
     color: COLORS.muted,
-    marginTop: 3,
+    marginTop: 2,
     lineHeight: 18,
   },
-  heroFooter: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  barTrack: {
-    width: '100%',
-    backgroundColor: COLORS.surfaceMuted,
-    overflow: 'hidden',
-  },
-  badge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1,
     alignSelf: 'flex-start',
   },
-  badgeText: {
+  pillText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  track: {
+    width: '100%',
+    backgroundColor: COLORS.surfaceInput,
+    overflow: 'hidden',
   },
   btn: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  btnSm: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    paddingHorizontal: 18,
   },
   btnInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 8,
   },
   btnText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   inputLabel: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.inkSecondary,
-    marginBottom: 5,
+    marginBottom: 6,
+    marginLeft: 2,
   },
-  inputBox: {
+  inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.borderInput,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    gap: 10,
+    backgroundColor: COLORS.surfaceInput,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    borderRadius: 14,
+    paddingHorizontal: 14,
   },
   inputNative: {
     flex: 1,
-    paddingVertical: 11,
-    fontSize: 14,
+    paddingVertical: 13,
+    fontSize: 15,
     color: COLORS.ink,
   },
-  alertBox: {
+  banner: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 11,
-    marginBottom: 12,
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 14,
   },
-  alertText: {
+  bannerTxt: {
     flex: 1,
-    fontSize: 12.5,
-    fontWeight: '500',
+    fontSize: 13,
+    fontWeight: '600',
     lineHeight: 18,
   },
-  sectionHeader: {
+  secRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 8,
     marginBottom: 10,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+  secText: {
+    fontSize: 16,
+    fontWeight: '800',
     color: COLORS.ink,
     letterSpacing: -0.2,
   },
-  sectionSub: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  sectionAction: {
-    fontSize: 12.5,
-    fontWeight: '600',
+  secAction: {
+    fontSize: 13,
+    fontWeight: '700',
     color: COLORS.primary,
   },
   empty: {
     alignItems: 'center',
-    paddingVertical: 22,
-    paddingHorizontal: 16,
+    paddingVertical: 26,
+    paddingHorizontal: 18,
   },
   emptyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: COLORS.surfaceMuted,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.surfaceInput,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.ink,
-  },
-  emptySub: {
-    fontSize: 12,
-    color: COLORS.muted,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 17,
-  },
+  emptyTitle: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
+  emptySub: { fontSize: 13, color: COLORS.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 },
 });

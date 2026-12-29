@@ -13,15 +13,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { appointmentsApi, cliniciansApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
 import {
-  AvatarMedallion,
-  Badge,
-  Card,
-  EmptyState,
-  PageHero,
-  PrimaryButton,
+  ActionButton,
+  AvatarCircle,
+  EmptyView,
+  MobileHeader,
   ScreenContainer,
-  SectionHeader,
-  TopBar,
+  SectionTitle,
+  StatusPill,
+  SurfaceCard,
 } from '../components/UI';
 
 export default function ClinicianHomeScreen() {
@@ -73,24 +72,15 @@ export default function ClinicianHomeScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor={COLORS.primary}
-            onRefresh={() => {
-              setRefreshing(true);
-              load();
-            }}
-          />
+          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(); }} />
         }
       >
         <ScreenContainer>
-          <TopBar roleLabel="Clinician" />
-
-          <PageHero
-            title={user?.clinician?.fullName || 'Clinician Dashboard'}
-            subtitle={`${user?.clinician?.specialty || 'Consultant'} · ${user?.clinician?.facilityName || 'Partner Hospital'}`}
-            badge="Practice Portal"
-            right={<AvatarMedallion name={user?.clinician?.fullName || 'Dr'} size={44} tone="blue" />}
+          <MobileHeader
+            eyebrow={user?.clinician?.specialty || 'Practice Portal'}
+            title={user?.clinician?.fullName || 'Doctor'}
+            subtitle={user?.clinician?.facilityName || 'Partner Hospital'}
+            right={<AvatarCircle name={user?.clinician?.fullName || 'Dr'} size={46} tone="sky" />}
           />
 
           {loading ? (
@@ -98,67 +88,54 @@ export default function ClinicianHomeScreen() {
           ) : (
             <>
               <View style={styles.grid}>
-                <Card style={styles.statCard}>
-                  <Text style={styles.statLbl}>Consented Patients</Text>
+                <SurfaceCard style={styles.statCard}>
+                  <Text style={styles.statLbl}>Patients</Text>
                   <Text style={styles.statVal}>{patients.length}</Text>
-                </Card>
-                <Card style={styles.statCard}>
+                </SurfaceCard>
+                <SurfaceCard style={styles.statCard}>
                   <Text style={styles.statLbl}>Consultations</Text>
                   <Text style={styles.statVal}>{appointments.length}</Text>
-                </Card>
-                <Card style={styles.statCard}>
+                </SurfaceCard>
+                <SurfaceCard style={styles.statCard}>
                   <Text style={styles.statLbl}>Net Payout (85%)</Text>
                   <Text style={[styles.statVal, { color: COLORS.primary }]}>
                     PKR {earnings?.netPayout ?? earnings?.totalPayout ?? kpis?.totalEarnings ?? 0}
                   </Text>
-                </Card>
-                <Card style={styles.statCard}>
-                  <Text style={styles.statLbl}>Verified Rating</Text>
+                </SurfaceCard>
+                <SurfaceCard style={styles.statCard}>
+                  <Text style={styles.statLbl}>Rating</Text>
                   <Text style={styles.statVal}>★ {user?.clinician?.rating?.toFixed?.(1) || '4.9'}</Text>
-                </Card>
+                </SurfaceCard>
               </View>
 
-              <SectionHeader title={`Consultation Queue (${appointments.length})`} />
+              <SectionTitle title={`Consultation Queue (${appointments.length})`} />
               {appointments.length === 0 ? (
-                <Card>
-                  <EmptyState title="No scheduled consultations" icon="calendar-outline" />
-                </Card>
+                <SurfaceCard><EmptyView icon="calendar-outline" title="No scheduled visits" /></SurfaceCard>
               ) : (
                 appointments.slice(0, 10).map((apt) => (
-                  <Card key={apt.id}>
+                  <SurfaceCard key={apt.id}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.itemTitle}>{apt.patient?.fullName || 'Patient'}</Text>
-                      <Badge
+                      <Text style={styles.title}>{apt.patient?.fullName || 'Patient'}</Text>
+                      <StatusPill
                         label={apt.status}
-                        tone={apt.status === 'confirmed' || apt.status === 'completed' ? 'green' : 'amber'}
+                        tone={apt.status === 'confirmed' || apt.status === 'completed' ? 'emerald' : 'amber'}
                       />
                     </View>
                     <Text style={styles.meta}>
                       {apt.reason || 'Consultation'} · {new Date(apt.scheduledAt).toLocaleString()}
                     </Text>
                     <Text style={styles.meta}>
-                      Gross: PKR {apt.consultationFee} · Your Payout (85%): PKR {apt.clinicianPayoutAmount}
+                      Fee: PKR {apt.consultationFee} · Your Payout: PKR {apt.clinicianPayoutAmount}
                     </Text>
                     {(apt.status === 'requested' || apt.status === 'confirmed') && (
-                      <View style={styles.btnRow}>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                         {apt.status === 'requested' && (
-                          <PrimaryButton
-                            title="Confirm"
-                            size="sm"
-                            onPress={() => updateAptStatus(apt.id, 'confirmed')}
-                            style={{ flex: 1 }}
-                          />
+                          <ActionButton title="Confirm" size="sm" onPress={() => updateAptStatus(apt.id, 'confirmed')} style={{ flex: 1 }} />
                         )}
-                        <PrimaryButton
-                          title="Mark Completed"
-                          variant="secondary"
-                          size="sm"
-                          onPress={() => updateAptStatus(apt.id, 'completed')}
-                          style={{ flex: 1 }}
-                        />
+                        <ActionButton title="Complete" variant="tonal" size="sm" onPress={() => updateAptStatus(apt.id, 'completed')} style={{ flex: 1 }} />
                       </View>
                     )}
-                  </Card>
+                  </SurfaceCard>
                 ))
               )}
             </>
@@ -171,13 +148,12 @@ export default function ClinicianHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 24 },
+  scroll: { paddingBottom: 28 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  statCard: { width: '48.2%', padding: 14 },
-  statLbl: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted },
-  statVal: { fontSize: 19, fontWeight: '800', color: COLORS.ink, marginTop: 4 },
+  statCard: { width: '48%', padding: 16, marginBottom: 12 },
+  statLbl: { fontSize: 12, fontWeight: '600', color: COLORS.muted },
+  statVal: { fontSize: 20, fontWeight: '800', color: COLORS.ink, marginTop: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.muted, marginTop: 3 },
-  btnRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  title: { fontSize: 15.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
+  meta: { fontSize: 12.5, color: COLORS.muted, marginTop: 4 },
 });

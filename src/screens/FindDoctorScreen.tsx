@@ -14,17 +14,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { appointmentsApi, cliniciansApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
 import {
-  AvatarMedallion,
-  Badge,
-  Card,
-  EmptyState,
-  InputField,
-  PageHero,
-  PrimaryButton,
+  ActionButton,
+  AvatarCircle,
+  EmptyView,
+  FilledInput,
+  MobileHeader,
   ProgressBar,
   ScreenContainer,
-  SectionHeader,
-  TopBar,
+  SectionTitle,
+  SheetHandle,
+  StatusPill,
+  SurfaceCard,
 } from '../components/UI';
 
 const SYMPTOM_CHIPS = [
@@ -48,7 +48,7 @@ export default function FindDoctorScreen() {
   const [recommendedSpecs, setRecommendedSpecs] = useState<string[]>([]);
   const [bookingDoc, setBookingDoc] = useState<any | null>(null);
   const [isVirtual, setIsVirtual] = useState(true);
-  const [reason, setReason] = useState('Specialist Consultation via HealthSphere');
+  const [reason, setReason] = useState('Specialist Consultation');
   const [bookingBusy, setBookingBusy] = useState(false);
 
   const runMatch = async () => {
@@ -62,7 +62,7 @@ export default function FindDoctorScreen() {
       setDoctors(res.data?.doctors || []);
       setRecommendedSpecs(res.data?.recommendedSpecialties || []);
     } catch (err: any) {
-      Alert.alert('Matching Error', err?.response?.data?.message || 'Could not fetch matched doctors.');
+      Alert.alert('Matching Error', err?.response?.data?.message || 'Could not load doctors.');
     } finally {
       setLoading(false);
     }
@@ -92,8 +92,8 @@ export default function FindDoctorScreen() {
       });
       setBookingDoc(null);
       Alert.alert(
-        'Consultation Booked',
-        `Reference: ${res.data?.bookingReference || 'Confirmed'}\nFee: PKR ${res.data?.consultationFee}\nPlatform (15%): PKR ${res.data?.platformCommissionAmount}`,
+        'Appointment Confirmed',
+        `Reference: ${res.data?.bookingReference || 'Confirmed'}\nFee: PKR ${res.data?.consultationFee}`,
       );
     } catch (err: any) {
       Alert.alert('Booking Failed', err?.response?.data?.message || 'Unable to book slot.');
@@ -106,15 +106,14 @@ export default function FindDoctorScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <ScreenContainer>
-          <TopBar roleLabel="Smart Match" />
-
-          <PageHero
-            title="Find a Specialist"
-            subtitle="Match with verified Pakistani consultants from AKUH, LNH, Shaukat Khanum & Shifa by symptoms, distance, and budget."
+          <MobileHeader
+            eyebrow="Smart Match"
+            title="Find a Doctor"
+            subtitle="Verified specialists matched by symptoms, distance & budget"
           />
 
-          <Card>
-            <Text style={styles.fieldLabel}>Select Symptoms</Text>
+          <SurfaceCard>
+            <Text style={styles.lbl}>What brings you in?</Text>
             <View style={styles.chipWrap}>
               {SYMPTOM_CHIPS.map((s) => {
                 const active = selectedSymptoms.includes(s);
@@ -124,138 +123,130 @@ export default function FindDoctorScreen() {
                     onPress={() => toggleSymptom(s)}
                     style={[styles.chip, active && styles.chipActive]}
                   >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{s}</Text>
+                    <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{s}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            <Text style={styles.fieldLabel}>City</Text>
-            <View style={styles.cityRow}>
+            <Text style={styles.lbl}>City</Text>
+            <View style={styles.segRow}>
               {CITIES.map((c) => (
                 <TouchableOpacity
                   key={c}
                   onPress={() => setCity(c)}
-                  style={[styles.cityBtn, city === c && styles.cityBtnActive]}
+                  style={[styles.segPill, city === c && styles.segPillActive]}
                 >
-                  <Text style={[styles.cityText, city === c && styles.cityTextActive]}>{c}</Text>
+                  <Text style={[styles.segTxt, city === c && styles.segTxtActive]}>{c}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <InputField
-              label="Maximum Consultation Fee (PKR)"
-              icon="cash-outline"
+            <FilledInput
+              label="Max Budget (PKR)"
+              icon="wallet-outline"
               value={maxFee}
               onChangeText={setMaxFee}
               keyboardType="numeric"
               placeholder="5000"
             />
 
-            <PrimaryButton title="Find Best Matches" icon="search-outline" onPress={runMatch} loading={loading} />
-          </Card>
+            <ActionButton title="Find Best Specialists" icon="search" onPress={runMatch} loading={loading} />
+          </SurfaceCard>
 
           {recommendedSpecs.length > 0 && (
             <View style={styles.recRow}>
-              <Text style={styles.recLabel}>Recommended Specialty:</Text>
+              <Text style={styles.recTxt}>Suggested:</Text>
               {recommendedSpecs.map((sp) => (
-                <Badge key={sp} label={sp} tone="teal" />
+                <StatusPill key={sp} label={sp} tone="teal" />
               ))}
             </View>
           )}
 
-          <SectionHeader title={`Matched Specialists (${doctors.length})`} />
+          <SectionTitle title={`Top Specialists (${doctors.length})`} />
           {loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 24 }} />
+            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 28 }} />
           ) : doctors.length === 0 ? (
-            <Card>
-              <EmptyState title="No matches found" subtitle="Try increasing your budget or selecting another city." icon="search-outline" />
-            </Card>
+            <SurfaceCard>
+              <EmptyView icon="search-outline" title="No matches found" subtitle="Try adjusting your budget or switching cities." />
+            </SurfaceCard>
           ) : (
             doctors.map((item) => {
               const c = item.clinician || item;
               const score = item.matchScore != null ? Math.round(item.matchScore) : 90;
               return (
-                <Card key={c.id}>
-                  <View style={styles.docTop}>
-                    <AvatarMedallion name={c.fullName} size={44} tone="teal" />
+                <SurfaceCard key={c.id}>
+                  <View style={styles.docRow}>
+                    <AvatarCircle name={c.fullName} size={50} tone="teal" />
                     <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={styles.docName}>{c.fullName}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Text style={styles.docName} numberOfLines={1}>{c.fullName}</Text>
+                        <Ionicons name="checkmark-circle" size={15} color={COLORS.primary} />
+                      </View>
                       <Text style={styles.docSpec}>{c.specialty}</Text>
-                      <Text style={styles.docHosp} numberOfLines={1}>
-                        {c.facilityName} · {c.city || city}
-                      </Text>
+                      <Text style={styles.docHosp} numberOfLines={1}>{c.facilityName} · {c.city || city}</Text>
                     </View>
-                    <Badge label={`${score}% Match`} tone="green" />
                   </View>
 
-                  <View style={{ marginTop: 10 }}>
-                    <ProgressBar progress={score / 100} color={COLORS.primary} height={5} />
+                  <View style={styles.scoreRow}>
+                    <View style={{ flex: 1 }}>
+                      <ProgressBar progress={score / 100} color={COLORS.primary} height={6} />
+                    </View>
+                    <Text style={styles.scoreTxt}>{score}% match</Text>
                   </View>
 
                   <View style={styles.metaRow}>
-                    <View style={styles.metaItem}>
-                      <Ionicons name="star" size={13} color={COLORS.warning} />
-                      <Text style={styles.metaTxt}>{c.rating?.toFixed?.(1) || '4.9'}</Text>
+                    <View style={styles.ratingBadge}>
+                      <Ionicons name="star" size={13} color={COLORS.amber} />
+                      <Text style={styles.ratingTxt}>{c.rating?.toFixed?.(1) || '4.9'}</Text>
                     </View>
-                    <Text style={styles.metaDot}>·</Text>
-                    <Text style={styles.metaTxt}>{c.yearsExperience || 10} yrs exp</Text>
+                    <Text style={styles.metaTxt}>{c.yearsExperience || 10} yrs</Text>
                     {item.distanceKm != null && (
-                      <>
-                        <Text style={styles.metaDot}>·</Text>
-                        <Text style={styles.metaTxt}>{Number(item.distanceKm).toFixed(1)} km</Text>
-                      </>
+                      <Text style={styles.metaTxt}>· {Number(item.distanceKm).toFixed(1)} km</Text>
                     )}
                     <Text style={styles.feeTxt}>PKR {c.consultationFee}</Text>
                   </View>
 
-                  <PrimaryButton
-                    title="Book Consultation"
-                    icon="calendar-outline"
-                    size="sm"
+                  <ActionButton
+                    title="Book Appointment"
+                    variant="tonal"
+                    size="md"
                     onPress={() => setBookingDoc(item)}
-                    style={{ marginTop: 12 }}
+                    style={{ marginTop: 14 }}
                   />
-                </Card>
+                </SurfaceCard>
               );
             })
           )}
         </ScreenContainer>
       </ScrollView>
 
-      {/* Clean Bottom-Sheet Booking Modal */}
+      {/* Modern Drag-Handle Bottom Sheet */}
       <Modal visible={!!bookingDoc} transparent animationType="slide" onRequestClose={() => setBookingDoc(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Confirm Consultation</Text>
-              <TouchableOpacity onPress={() => setBookingDoc(null)}>
-                <Ionicons name="close" size={22} color={COLORS.muted} />
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <SheetHandle />
+            <Text style={styles.sheetTitle}>Book Consultation</Text>
+            <Text style={styles.sheetDoc}>{(bookingDoc?.clinician || bookingDoc)?.fullName}</Text>
+            <Text style={styles.sheetSub}>
+              {(bookingDoc?.clinician || bookingDoc)?.specialty} · PKR {(bookingDoc?.clinician || bookingDoc)?.consultationFee}
+            </Text>
+
+            <Text style={[styles.lbl, { marginTop: 16 }]}>Visit Type</Text>
+            <View style={styles.segRow}>
+              <TouchableOpacity onPress={() => setIsVirtual(true)} style={[styles.segPill, isVirtual && styles.segPillActive]}>
+                <Text style={[styles.segTxt, isVirtual && styles.segTxtActive]}>Video Call</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setIsVirtual(false)} style={[styles.segPill, !isVirtual && styles.segPillActive]}>
+                <Text style={[styles.segTxt, !isVirtual && styles.segTxtActive]}>In-Person</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalDoc}>
-              {(bookingDoc?.clinician || bookingDoc)?.fullName} — {(bookingDoc?.clinician || bookingDoc)?.specialty}
-            </Text>
-            <Text style={styles.modalFee}>
-              {(bookingDoc?.clinician || bookingDoc)?.facilityName} · PKR {(bookingDoc?.clinician || bookingDoc)?.consultationFee}
-            </Text>
-
-            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Consultation Mode</Text>
-            <View style={styles.cityRow}>
-              <TouchableOpacity onPress={() => setIsVirtual(true)} style={[styles.cityBtn, isVirtual && styles.cityBtnActive]}>
-                <Text style={[styles.cityText, isVirtual && styles.cityTextActive]}>Virtual (Jitsi)</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setIsVirtual(false)} style={[styles.cityBtn, !isVirtual && styles.cityBtnActive]}>
-                <Text style={[styles.cityText, !isVirtual && styles.cityTextActive]}>In-Person</Text>
-              </TouchableOpacity>
-            </View>
-
-            <InputField label="Reason for Visit" value={reason} onChangeText={setReason} placeholder="Brief clinical reason" />
+            <FilledInput label="Reason for visit" value={reason} onChangeText={setReason} placeholder="Brief note for doctor" />
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-              <PrimaryButton title="Cancel" variant="secondary" onPress={() => setBookingDoc(null)} style={{ flex: 1 }} />
-              <PrimaryButton title="Confirm Booking" onPress={confirmBooking} loading={bookingBusy} style={{ flex: 1 }} />
+              <ActionButton title="Cancel" variant="outline" size="md" onPress={() => setBookingDoc(null)} style={{ flex: 1 }} />
+              <ActionButton title="Confirm" size="md" onPress={confirmBooking} loading={bookingBusy} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
@@ -266,55 +257,34 @@ export default function FindDoctorScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 24 },
-  fieldLabel: { fontSize: 12.5, fontWeight: '600', color: COLORS.inkSecondary, marginBottom: 7 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 14 },
-  chip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: COLORS.borderInput,
-    backgroundColor: COLORS.surfaceAlt,
-  },
-  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.inkSecondary },
-  chipTextActive: { color: '#FFFFFF' },
-  cityRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  cityBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.borderInput,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-  },
-  cityBtnActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
-  cityText: { fontSize: 12.5, fontWeight: '600', color: COLORS.muted },
-  cityTextActive: { color: COLORS.primary, fontWeight: '700' },
+  scroll: { paddingBottom: 28 },
+  lbl: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkSecondary, marginBottom: 8 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: COLORS.surfaceInput },
+  chipActive: { backgroundColor: COLORS.primary },
+  chipTxt: { fontSize: 12.5, fontWeight: '600', color: COLORS.inkSecondary },
+  chipTxtActive: { color: '#FFFFFF' },
+  segRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  segPill: { flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: COLORS.surfaceInput, alignItems: 'center' },
+  segPillActive: { backgroundColor: COLORS.primarySoft },
+  segTxt: { fontSize: 13, fontWeight: '700', color: COLORS.muted },
+  segTxtActive: { color: COLORS.primary },
   recRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 8 },
-  recLabel: { fontSize: 12, fontWeight: '600', color: COLORS.inkSecondary },
-  docTop: { flexDirection: 'row', alignItems: 'center' },
-  docName: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
-  docSpec: { fontSize: 12.5, fontWeight: '600', color: COLORS.primary, marginTop: 1 },
-  docHosp: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  metaTxt: { fontSize: 12, color: COLORS.inkSecondary, fontWeight: '500' },
-  metaDot: { color: COLORS.placeholder },
-  feeTxt: { marginLeft: 'auto', fontSize: 13.5, fontWeight: '700', color: COLORS.ink },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    borderTopWidth: 1,
-    borderColor: COLORS.border,
-  },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  modalTitle: { fontSize: 17, fontWeight: '700', color: COLORS.ink },
-  modalDoc: { fontSize: 14, fontWeight: '600', color: COLORS.primary },
-  modalFee: { fontSize: 12.5, color: COLORS.muted, marginTop: 2 },
+  recTxt: { fontSize: 12.5, fontWeight: '700', color: COLORS.muted },
+  docRow: { flexDirection: 'row', alignItems: 'center' },
+  docName: { fontSize: 16, fontWeight: '800', color: COLORS.ink, flexShrink: 1 },
+  docSpec: { fontSize: 13, fontWeight: '700', color: COLORS.primary, marginTop: 1 },
+  docHosp: { fontSize: 12.5, color: COLORS.muted, marginTop: 2 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  scoreTxt: { fontSize: 12, fontWeight: '800', color: COLORS.primary },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  ratingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: COLORS.amberBg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  ratingTxt: { fontSize: 12, fontWeight: '800', color: COLORS.amber },
+  metaTxt: { fontSize: 12.5, color: COLORS.muted, fontWeight: '600' },
+  feeTxt: { marginLeft: 'auto', fontSize: 15, fontWeight: '800', color: COLORS.ink },
+  backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: COLORS.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22 },
+  sheetTitle: { fontSize: 20, fontWeight: '800', color: COLORS.ink },
+  sheetDoc: { fontSize: 15, fontWeight: '700', color: COLORS.primary, marginTop: 4 },
+  sheetSub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
 });

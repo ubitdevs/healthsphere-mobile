@@ -22,22 +22,22 @@ import AdminExplorerScreen from './src/screens/AdminExplorerScreen';
 
 const Tab = createBottomTabNavigator();
 
-/** Clean architectural white bottom tab bar synced with Web DashboardLayout */
-function CleanTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+/** Material Design 3 Navigation Bar with Active Tonal Capsule */
+function Material3TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 6);
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 10 : 8);
 
   const iconFor = (name: string, focused: boolean): keyof typeof Ionicons.glyphMap => {
     const map: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
-      Home: ['grid', 'grid-outline'],
+      Home: ['home', 'home-outline'],
       FindDoctor: ['search', 'search-outline'],
-      Health: ['pulse', 'pulse-outline'],
+      Health: ['heart', 'heart-outline'],
       AIChat: ['chatbubble-ellipses', 'chatbubble-ellipses-outline'],
       AIAssist: ['chatbubble-ellipses', 'chatbubble-ellipses-outline'],
       Profile: ['person', 'person-outline'],
       Practice: ['medkit', 'medkit-outline'],
       Patients: ['people', 'people-outline'],
-      AdminOps: ['shield-checkmark', 'shield-checkmark-outline'],
+      AdminOps: ['stats-chart', 'stats-chart-outline'],
       Explorer: ['layers', 'layers-outline'],
     };
     const pair = map[name] || ['ellipse', 'ellipse-outline'];
@@ -45,7 +45,7 @@ function CleanTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   };
 
   return (
-    <View style={[styles.tabBar, { paddingBottom: bottomPad }]}>
+    <View style={[styles.bar, { paddingBottom: bottomPad }]}>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const label = (options.title ?? route.name) as string;
@@ -63,15 +63,16 @@ function CleanTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               }
             }}
             activeOpacity={0.75}
-            style={styles.tabItem}
+            style={styles.item}
           >
-            <View style={[styles.activeIndicator, focused && styles.activeIndicatorOn]} />
-            <Ionicons
-              name={iconFor(route.name, focused)}
-              size={21}
-              color={focused ? COLORS.primary : COLORS.muted}
-            />
-            <Text style={[styles.tabLabel, focused && styles.tabLabelActive]} numberOfLines={1}>
+            <View style={[styles.capsule, focused && styles.capsuleActive]}>
+              <Ionicons
+                name={iconFor(route.name, focused)}
+                size={21}
+                color={focused ? COLORS.primary : COLORS.muted}
+              />
+            </View>
+            <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
               {label}
             </Text>
           </TouchableOpacity>
@@ -86,33 +87,33 @@ function RoleTabs() {
 
   if (user?.role === 'clinician') {
     return (
-      <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <CleanTabBar {...p} />}>
-        <Tab.Screen name="Practice" component={ClinicianHomeScreen} options={{ title: 'Dashboard' }} />
+      <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <Material3TabBar {...p} />}>
+        <Tab.Screen name="Practice" component={ClinicianHomeScreen} options={{ title: 'Practice' }} />
         <Tab.Screen name="Patients" component={ClinicianPatientsScreen} options={{ title: 'Patients' }} />
         <Tab.Screen name="AIAssist" component={AIChatScreen} options={{ title: 'AI Assist' }} />
-        <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Account' }} />
+        <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
       </Tab.Navigator>
     );
   }
 
   if (user?.role === 'admin') {
     return (
-      <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <CleanTabBar {...p} />}>
-        <Tab.Screen name="AdminOps" component={AdminHomeScreen} options={{ title: 'Dashboard' }} />
-        <Tab.Screen name="Explorer" component={AdminExplorerScreen} options={{ title: 'Explorer' }} />
+      <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <Material3TabBar {...p} />}>
+        <Tab.Screen name="AdminOps" component={AdminHomeScreen} options={{ title: 'Overview' }} />
+        <Tab.Screen name="Explorer" component={AdminExplorerScreen} options={{ title: 'Directory' }} />
         <Tab.Screen name="AIAssist" component={AIChatScreen} options={{ title: 'AI Chat' }} />
-        <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Account' }} />
+        <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
       </Tab.Navigator>
     );
   }
 
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <CleanTabBar {...p} />}>
-      <Tab.Screen name="Home" component={PatientHomeScreen} options={{ title: 'Overview' }} />
+    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <Material3TabBar {...p} />}>
+      <Tab.Screen name="Home" component={PatientHomeScreen} options={{ title: 'Today' }} />
       <Tab.Screen name="FindDoctor" component={FindDoctorScreen} options={{ title: 'Doctors' }} />
-      <Tab.Screen name="Health" component={HealthHubScreen} options={{ title: 'Records' }} />
-      <Tab.Screen name="AIChat" component={AIChatScreen} options={{ title: 'AI Chat' }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Account' }} />
+      <Tab.Screen name="Health" component={HealthHubScreen} options={{ title: 'Health' }} />
+      <Tab.Screen name="AIChat" component={AIChatScreen} options={{ title: 'AI' }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
     </Tab.Navigator>
   );
 }
@@ -121,7 +122,7 @@ function RootNavigator() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: COLORS.bgAuth, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
@@ -148,38 +149,37 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  tabBar: {
+  bar: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 2,
-    paddingHorizontal: 6,
+    borderTopColor: COLORS.divider,
+    paddingTop: 8,
+    paddingHorizontal: 8,
   },
-  tabItem: {
+  item: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    gap: 3,
+    gap: 4,
   },
-  activeIndicator: {
-    width: 24,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: 'transparent',
-    marginBottom: 2,
+  capsule: {
+    width: 54,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  activeIndicatorOn: {
-    backgroundColor: COLORS.primary,
+  capsuleActive: {
+    backgroundColor: COLORS.primarySoft,
   },
-  tabLabel: {
-    fontSize: 10.5,
+  label: {
+    fontSize: 11,
     fontWeight: '600',
     color: COLORS.muted,
   },
-  tabLabelActive: {
+  labelActive: {
     color: COLORS.primary,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });

@@ -50,28 +50,27 @@ jobs:
       - name: Copy & Verify APK
         run: |
           ls -lh android/app/build/outputs/apk/release/
-          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v3.0.0.apk
-          ls -lh HealthSphere-v3.0.0.apk
+          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v4.0.0.apk
+          ls -lh HealthSphere-v4.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HealthSphere-v3.0.0-APK
-          path: HealthSphere-v3.0.0.apk
+          name: HealthSphere-v4.0.0-APK
+          path: HealthSphere-v4.0.0.apk
 
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0
-          name: HealthSphere Mobile v3.0.0 (Web-Synced Architectural Clinical UI)
+          tag_name: v4.0.0
+          name: HealthSphere Mobile v4.0.0 (Modern Material 3 & Apple Health Redesign)
           body: |
-            Complete architectural clinical redesign of **HealthSphere Mobile v3.0.0** synced 1:1 with the HealthSphere Web App (UBIT, University of Karachi — BSCS FYP 2026).
+            Complete modern mobile redesign of **HealthSphere Mobile v4.0.0** following Material Design 3 & Apple Health mobile UX standards (UBIT, University of Karachi — BSCS FYP 2026).
 
-            - **1:1 Web Design System Parity:** Calm matte `#EDF1F5` / `#F6F8FB` surfaces, crisp 1px-bordered white cards, flat `#0F766E` buttons, `TopBar` + `PageHero` headers, clean white architectural bottom tab bar, zero gradient clutter.
-            - **Complete Auth Parity:** Sign In, Create Account (both **Patient** & **Clinician** roles with DOB/Gender/Specialty/Facility + Confirm Password), Forgot Password recovery, and confirmed Sign Out.
+            - **Modern Native Mobile Architecture:** Borderless soft-elevated Bento cards on alabaster `#F5F7FA`, Material 3 active-capsule bottom tab bar, full-screen native auth with soft-filled focusable inputs, drag-handle bottom sheets, Zocdoc-style specialist cards, ChatGPT-style bilingual AI chat, and centered profile settings.
             - **Full 3-Portal Parity:** Patient, Clinician & Admin portals wired live to Railway API + Neon PostgreSQL 16.
-            - **No Expo Go or QR needed** — install `HealthSphere-v3.0.0.apk` directly on any Android phone.
-          files: HealthSphere-v3.0.0.apk
+            - **Standalone Direct Install:** Install `HealthSphere-v4.0.0.apk` directly on any Android phone.
+          files: HealthSphere-v4.0.0.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
