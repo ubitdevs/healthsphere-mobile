@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -9,9 +11,11 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOW } from '../theme/theme';
 import { useResponsive } from '../theme/responsive';
+import { formatEnum, getInitials } from '../utils/format';
 
 export function ScreenContainer({
   children,
@@ -28,7 +32,7 @@ export function ScreenContainer({
           width: '100%',
           maxWidth: contentMaxWidth,
           alignSelf: 'center',
-          paddingHorizontal: Math.max(horizontalPadding, 18),
+          paddingHorizontal: Math.max(horizontalPadding, 16),
         },
         style,
       ]}
@@ -38,7 +42,7 @@ export function ScreenContainer({
   );
 }
 
-/** Modern borderless elevated surface card (Apple Health / Revolut style) */
+/** Architectural clinical surface card with crisp 1px hairline border + subtle elevation */
 export function SurfaceCard({
   children,
   style,
@@ -49,13 +53,33 @@ export function SurfaceCard({
   padded?: boolean;
 }) {
   return (
-    <View style={[styles.surfaceCard, SHADOW.soft, padded && { padding: 18 }, style]}>
+    <View style={[styles.surfaceCard, SHADOW.soft, padded && { padding: 16 }, style]}>
       {children}
     </View>
   );
 }
 
-/** Clean native mobile page header — large bold typography, no clunky outer box */
+/** Signature deep emerald-teal clinical hero card */
+export function GradientHero({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+}) {
+  return (
+    <LinearGradient
+      colors={[COLORS.primaryDark, COLORS.primary, '#0D9488']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[styles.heroCard, SHADOW.floating, style]}
+    >
+      {children}
+    </LinearGradient>
+  );
+}
+
+/** Clean native mobile page header */
 export function MobileHeader({
   eyebrow,
   title,
@@ -86,23 +110,16 @@ export function AvatarCircle({
 }: {
   name: string;
   size?: number;
-  tone?: 'teal' | 'sky' | 'indigo' | 'amber';
+  tone?: 'teal' | 'sky' | 'indigo' | 'amber' | 'white';
 }) {
-  const initials =
-    name
-      .replace(/^Dr\.?\s+/i, '')
-      .replace(/^Prof\.?\s+/i, '')
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase())
-      .join('') || 'HS';
+  const initials = getInitials(name);
 
   const palette = {
-    teal: { bg: COLORS.primarySoft, fg: COLORS.primary },
-    sky: { bg: COLORS.skyBg, fg: COLORS.sky },
-    indigo: { bg: COLORS.indigoBg, fg: COLORS.indigo },
-    amber: { bg: COLORS.amberBg, fg: COLORS.amber },
+    teal: { bg: COLORS.primarySoft, fg: COLORS.primary, border: COLORS.primaryBorder },
+    sky: { bg: COLORS.skyBg, fg: COLORS.sky, border: COLORS.skyBorder },
+    indigo: { bg: COLORS.indigoBg, fg: COLORS.indigo, border: COLORS.indigoBorder },
+    amber: { bg: COLORS.amberBg, fg: COLORS.amber, border: COLORS.amberBorder },
+    white: { bg: 'rgba(255,255,255,0.18)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.32)' },
   }[tone];
 
   return (
@@ -112,37 +129,46 @@ export function AvatarCircle({
         height: size,
         borderRadius: size / 2,
         backgroundColor: palette.bg,
+        borderWidth: 1,
+        borderColor: palette.border,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: palette.fg, fontWeight: '800', fontSize: Math.round(size * 0.36) }}>
+      <Text style={{ color: palette.fg, fontWeight: '800', fontSize: Math.round(size * 0.35), letterSpacing: -0.3 }}>
         {initials}
       </Text>
     </View>
   );
 }
 
+export type PillTone = 'teal' | 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo' | 'slate';
+
 export function StatusPill({
   label,
   tone = 'teal',
+  raw = false,
 }: {
   label: string;
-  tone?: 'teal' | 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo';
+  tone?: PillTone;
+  raw?: boolean;
 }) {
   const map = {
-    teal: { bg: COLORS.primarySoft, fg: COLORS.primary },
-    emerald: { bg: COLORS.emeraldBg, fg: COLORS.emerald },
-    amber: { bg: COLORS.amberBg, fg: COLORS.amber },
-    rose: { bg: COLORS.roseBg, fg: COLORS.rose },
-    sky: { bg: COLORS.skyBg, fg: COLORS.sky },
-    indigo: { bg: COLORS.indigoBg, fg: COLORS.indigo },
+    teal: { bg: COLORS.primarySoft, fg: COLORS.primary, border: COLORS.primaryBorder },
+    emerald: { bg: COLORS.emeraldBg, fg: COLORS.emerald, border: COLORS.emeraldBorder },
+    amber: { bg: COLORS.amberBg, fg: COLORS.amber, border: COLORS.amberBorder },
+    rose: { bg: COLORS.roseBg, fg: COLORS.rose, border: COLORS.roseBorder },
+    sky: { bg: COLORS.skyBg, fg: COLORS.sky, border: COLORS.skyBorder },
+    indigo: { bg: COLORS.indigoBg, fg: COLORS.indigo, border: COLORS.indigoBorder },
+    slate: { bg: COLORS.slateBg, fg: COLORS.slate, border: COLORS.slateBorder },
   }[tone];
 
+  const display = raw ? label : formatEnum(label);
+
   return (
-    <View style={[styles.pill, { backgroundColor: map.bg }]}>
+    <View style={[styles.pill, { backgroundColor: map.bg, borderColor: map.border }]}>
       <Text style={[styles.pillText, { color: map.fg }]} numberOfLines={1}>
-        {label}
+        {display}
       </Text>
     </View>
   );
@@ -151,21 +177,23 @@ export function StatusPill({
 export function ProgressBar({
   progress,
   color = COLORS.primary,
+  trackColor = COLORS.border,
   height = 6,
 }: {
   progress: number;
   color?: string;
+  trackColor?: string;
   height?: number;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
   return (
-    <View style={[styles.track, { height, borderRadius: height }]}>
+    <View style={[styles.track, { height, borderRadius: height, backgroundColor: trackColor }]}>
       <View style={{ width: `${pct}%`, height, borderRadius: height, backgroundColor: color }} />
     </View>
   );
 }
 
-/** 50px modern tactile mobile button */
+/** Tactile mobile button with clean elevation & variants */
 export function ActionButton({
   title,
   onPress,
@@ -181,7 +209,7 @@ export function ActionButton({
   loading?: boolean;
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
-  variant?: 'primary' | 'tonal' | 'outline' | 'danger';
+  variant?: 'primary' | 'tonal' | 'outline' | 'danger' | 'white';
   size?: 'sm' | 'md' | 'lg';
   style?: ViewStyle;
 }) {
@@ -196,16 +224,23 @@ export function ActionButton({
   const fg =
     variant === 'primary'
       ? '#FFFFFF'
-      : variant === 'tonal'
+      : variant === 'tonal' || variant === 'white'
         ? COLORS.primary
         : variant === 'danger'
           ? COLORS.rose
           : COLORS.ink;
-  const borderWidth = variant === 'outline' ? 1.2 : 0;
-  const borderColor = variant === 'outline' ? '#CBD5E1' : 'transparent';
+  const borderWidth = variant === 'outline' || variant === 'danger' || variant === 'tonal' ? 1 : 0;
+  const borderColor =
+    variant === 'outline'
+      ? COLORS.borderStrong
+      : variant === 'danger'
+        ? COLORS.roseBorder
+        : variant === 'tonal'
+          ? COLORS.primaryBorder
+          : 'transparent';
 
-  const padY = size === 'sm' ? 9 : size === 'md' ? 12 : 15;
-  const radius = size === 'sm' ? 12 : 16;
+  const padY = size === 'sm' ? 8 : size === 'md' ? 11 : 14;
+  const radius = size === 'sm' ? 10 : 14;
 
   return (
     <TouchableOpacity
@@ -220,7 +255,7 @@ export function ActionButton({
           borderColor,
           paddingVertical: padY,
           borderRadius: radius,
-          opacity: disabled || loading ? 0.55 : 1,
+          opacity: disabled || loading ? 0.5 : 1,
         },
         variant === 'primary' && size === 'lg' && SHADOW.floating,
         style,
@@ -230,8 +265,8 @@ export function ActionButton({
         <ActivityIndicator color={fg} size="small" />
       ) : (
         <View style={styles.btnInner}>
-          {icon ? <Ionicons name={icon} size={size === 'sm' ? 16 : 18} color={fg} /> : null}
-          <Text style={[styles.btnText, size === 'sm' && { fontSize: 13 }, { color: fg }]}>
+          {icon ? <Ionicons name={icon} size={size === 'sm' ? 15 : 18} color={fg} /> : null}
+          <Text style={[styles.btnText, size === 'sm' && { fontSize: 12.5 }, { color: fg }]} numberOfLines={1}>
             {title}
           </Text>
         </View>
@@ -240,22 +275,24 @@ export function ActionButton({
   );
 }
 
-/** Modern soft-filled mobile TextInput with active teal focus ring */
+/** Crisp bordered mobile TextInput (no ugly browser focus ring) */
 export function FilledInput({
   label,
   icon,
   rightSlot,
   style,
+  containerStyle,
   ...rest
 }: TextInputProps & {
   label?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   rightSlot?: React.ReactNode;
+  containerStyle?: ViewStyle;
 }) {
   const [focused, setFocused] = useState(false);
 
   return (
-    <View style={{ marginBottom: 14 }}>
+    <View style={[{ marginBottom: 12 }, containerStyle]}>
       {label ? <Text style={styles.inputLabel}>{label}</Text> : null}
       <View
         style={[
@@ -264,7 +301,7 @@ export function FilledInput({
         ]}
       >
         {icon ? (
-          <Ionicons name={icon} size={18} color={focused ? COLORS.primary : COLORS.muted} />
+          <Ionicons name={icon} size={17} color={focused ? COLORS.primary : COLORS.muted} />
         ) : null}
         <TextInput
           placeholderTextColor={COLORS.placeholder}
@@ -276,7 +313,11 @@ export function FilledInput({
             setFocused(false);
             rest.onBlur?.(e);
           }}
-          style={[styles.inputNative, style]}
+          style={[
+            styles.inputNative,
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as any),
+            style,
+          ]}
           {...rest}
         />
         {rightSlot}
@@ -285,25 +326,101 @@ export function FilledInput({
   );
 }
 
+/** Inline search input for long clinical/admin lists */
+export function SearchBar({
+  value,
+  onChangeText,
+  placeholder = 'Search...',
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <View style={[styles.searchWrap, SHADOW.soft]}>
+      <Ionicons name="search-outline" size={18} color={COLORS.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={COLORS.placeholder}
+        style={[styles.searchInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}
+      />
+      {value.length > 0 && (
+        <TouchableOpacity onPress={() => onChangeText('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Ionicons name="close-circle" size={17} color={COLORS.placeholder} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 export function BannerAlert({
   message,
   tone = 'rose',
+  title,
 }: {
   message: string;
   tone?: 'rose' | 'emerald' | 'amber' | 'sky';
+  title?: string;
 }) {
   const map = {
-    rose: { bg: COLORS.roseBg, fg: COLORS.rose, icon: 'alert-circle' as const },
-    emerald: { bg: COLORS.emeraldBg, fg: COLORS.emerald, icon: 'checkmark-circle' as const },
-    amber: { bg: COLORS.amberBg, fg: COLORS.amber, icon: 'warning' as const },
-    sky: { bg: COLORS.skyBg, fg: COLORS.sky, icon: 'information-circle' as const },
+    rose: { bg: COLORS.roseBg, fg: COLORS.rose, border: COLORS.roseBorder, icon: 'alert-circle' as const },
+    emerald: { bg: COLORS.emeraldBg, fg: COLORS.emerald, border: COLORS.emeraldBorder, icon: 'checkmark-circle' as const },
+    amber: { bg: COLORS.amberBg, fg: COLORS.amber, border: COLORS.amberBorder, icon: 'warning' as const },
+    sky: { bg: COLORS.skyBg, fg: COLORS.sky, border: COLORS.skyBorder, icon: 'information-circle' as const },
   }[tone];
 
   return (
-    <View style={[styles.banner, { backgroundColor: map.bg }]}>
-      <Ionicons name={map.icon} size={18} color={map.fg} />
-      <Text style={[styles.bannerTxt, { color: map.fg }]}>{message}</Text>
+    <View style={[styles.banner, { backgroundColor: map.bg, borderColor: map.border, borderLeftColor: map.fg }]}>
+      <Ionicons name={map.icon} size={18} color={map.fg} style={{ marginTop: 1 }} />
+      <View style={{ flex: 1 }}>
+        {title ? <Text style={[styles.bannerTitle, { color: map.fg }]}>{title}</Text> : null}
+        <Text style={[styles.bannerTxt, { color: map.fg }]}>{message}</Text>
+      </View>
     </View>
+  );
+}
+
+/** Cross-platform confirmation modal (replaces Alert.alert which is a no-op on RN Web) */
+export function ConfirmModal({
+  visible,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  destructive = false,
+  onConfirm,
+  onCancel,
+}: {
+  visible: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.confirmBackdrop}>
+        <View style={[styles.confirmBox, SHADOW.card]}>
+          <Text style={styles.confirmTitle}>{title}</Text>
+          <Text style={styles.confirmMsg}>{message}</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+            <ActionButton title={cancelLabel} variant="outline" size="md" onPress={onCancel} style={{ flex: 1 }} />
+            <ActionButton
+              title={confirmLabel}
+              variant={destructive ? 'danger' : 'primary'}
+              size="md"
+              onPress={onConfirm}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -348,7 +465,7 @@ export function EmptyView({
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Ionicons name={icon} size={24} color={COLORS.muted} />
+        <Ionicons name={icon} size={22} color={COLORS.primary} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySub}>{subtitle}</Text> : null}
@@ -359,25 +476,32 @@ export function EmptyView({
 const styles = StyleSheet.create({
   surfaceCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: 20,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: 12,
+  },
+  heroCard: {
+    borderRadius: 22,
+    padding: 18,
     marginBottom: 14,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
   },
   eyebrow: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: COLORS.primary,
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
     marginBottom: 2,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 23,
     fontWeight: '800',
     color: COLORS.ink,
     letterSpacing: -0.5,
@@ -389,73 +513,115 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
     borderRadius: 999,
+    borderWidth: 1,
     alignSelf: 'flex-start',
   },
   pillText: {
     fontSize: 11,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
   track: {
     width: '100%',
-    backgroundColor: COLORS.surfaceInput,
     overflow: 'hidden',
   },
   btn: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
   },
   btnInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   btnText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
   inputLabel: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.inkSecondary,
-    marginBottom: 6,
+    marginBottom: 5,
     marginLeft: 2,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: COLORS.surfaceInput,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    gap: 9,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.25,
+    borderColor: COLORS.borderStrong,
+    borderRadius: 12,
+    paddingHorizontal: 12,
   },
   inputNative: {
     flex: 1,
-    paddingVertical: 13,
-    fontSize: 15,
+    paddingVertical: 11,
+    fontSize: 14.5,
+    color: COLORS.ink,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 14,
     color: COLORS.ink,
   },
   banner: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
     borderRadius: 14,
+    borderWidth: 1,
+    borderLeftWidth: 4,
     padding: 12,
-    marginBottom: 14,
+    marginBottom: 12,
+  },
+  bannerTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    marginBottom: 2,
   },
   bannerTxt: {
-    flex: 1,
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
     lineHeight: 18,
   },
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  confirmBox: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  confirmTitle: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
+  confirmMsg: { fontSize: 13.5, color: COLORS.muted, marginTop: 6, lineHeight: 20 },
   secRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -464,7 +630,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   secText: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
     color: COLORS.ink,
     letterSpacing: -0.2,
@@ -476,18 +642,18 @@ const styles = StyleSheet.create({
   },
   empty: {
     alignItems: 'center',
-    paddingVertical: 26,
-    paddingHorizontal: 18,
+    paddingVertical: 22,
+    paddingHorizontal: 16,
   },
   emptyIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.surfaceInput,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
   },
-  emptyTitle: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
-  emptySub: { fontSize: 13, color: COLORS.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 },
+  emptyTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink },
+  emptySub: { fontSize: 12.5, color: COLORS.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 },
 });

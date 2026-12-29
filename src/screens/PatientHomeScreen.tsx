@@ -21,12 +21,14 @@ import {
   AvatarCircle,
   BannerAlert,
   EmptyView,
+  GradientHero,
   ProgressBar,
   ScreenContainer,
   SectionTitle,
   StatusPill,
   SurfaceCard,
 } from '../components/UI';
+import { formatDateTime, formatEnum, formatNumber, formatPKR, statusTone } from '../utils/format';
 
 export default function PatientHomeScreen() {
   const { user } = useAuth();
@@ -76,11 +78,18 @@ export default function PatientHomeScreen() {
       ? Math.max(68, Math.min(96, Math.round(94 - (abnormalLabs / Math.max(labs.length, 1)) * 22)))
       : 88;
 
+  const quickActions = [
+    { label: 'Doctors', icon: 'search' as const, tab: 'FindDoctor', bg: COLORS.primarySoft, fg: COLORS.primary },
+    { label: 'Vitals', icon: 'heart' as const, tab: 'Health', bg: COLORS.roseBg, fg: COLORS.rose },
+    { label: 'Ask AI', icon: 'sparkles' as const, tab: 'AIChat', bg: COLORS.indigoBg, fg: COLORS.indigo },
+    { label: 'Consents', icon: 'shield-checkmark' as const, tab: 'Profile', bg: COLORS.skyBg, fg: COLORS.sky },
+  ];
+
   const bentoStats = [
-    { label: 'Records', value: String(timelineCount), icon: 'document-text' as const, bg: COLORS.primarySoft, fg: COLORS.primary },
-    { label: 'Lab Tests', value: String(labs.length), sub: abnormalLabs ? `${abnormalLabs} flagged` : 'All clear', icon: 'flask' as const, bg: COLORS.skyBg, fg: COLORS.sky },
-    { label: 'AI Insights', value: String(insights.length), icon: 'sparkles' as const, bg: COLORS.indigoBg, fg: COLORS.indigo },
-    { label: 'Visits', value: String(appointments.length), icon: 'calendar' as const, bg: COLORS.amberBg, fg: COLORS.amber },
+    { label: 'Records', value: String(timelineCount), sub: 'Timeline', icon: 'document-text' as const, bg: COLORS.primarySoft, fg: COLORS.primary, tab: 'Health' },
+    { label: 'Lab Tests', value: String(labs.length), sub: abnormalLabs ? `${abnormalLabs} to review` : 'All normal', icon: 'flask' as const, bg: COLORS.skyBg, fg: COLORS.sky, tab: 'Health' },
+    { label: 'AI Insights', value: String(insights.length), sub: 'Active', icon: 'sparkles' as const, bg: COLORS.indigoBg, fg: COLORS.indigo, tab: 'AIChat' },
+    { label: 'Visits', value: String(appointments.length), sub: 'Booked', icon: 'calendar' as const, bg: COLORS.amberBg, fg: COLORS.amber, tab: 'Profile' },
   ];
 
   return (
@@ -100,11 +109,11 @@ export default function PatientHomeScreen() {
         }
       >
         <ScreenContainer>
-          {/* Native Apple Health / One Medical Header */}
+          {/* Clean Top Bar */}
           <View style={styles.topHeader}>
             <TouchableOpacity onPress={() => navigation.navigate('Profile')} style={styles.greetRow} activeOpacity={0.8}>
-              <AvatarCircle name={user?.patient?.fullName || 'Patient'} size={46} tone="teal" />
-              <View style={{ marginLeft: 12, flex: 1 }}>
+              <AvatarCircle name={user?.patient?.fullName || 'Patient'} size={44} tone="teal" />
+              <View style={{ marginLeft: 11, flex: 1 }}>
                 <Text style={styles.greetSmall}>Welcome back</Text>
                 <Text style={styles.greetName} numberOfLines={1}>{firstName}</Text>
               </View>
@@ -114,113 +123,142 @@ export default function PatientHomeScreen() {
               style={[styles.bellBtn, SHADOW.soft]}
               activeOpacity={0.75}
             >
-              <Ionicons name="notifications-outline" size={21} color={COLORS.ink} />
+              <Ionicons name="notifications-outline" size={20} color={COLORS.ink} />
               <View style={styles.bellDot} />
             </TouchableOpacity>
           </View>
 
-          {/* Horizontal Quick Action Pills */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionsRow}>
-            {[
-              { label: 'Find Doctor', icon: 'search' as const, tab: 'FindDoctor', bg: COLORS.primary, fg: '#FFFFFF' },
-              { label: 'Log Vitals', icon: 'heart' as const, tab: 'Health', bg: COLORS.surface, fg: COLORS.rose },
-              { label: 'Ask AI', icon: 'sparkles' as const, tab: 'AIChat', bg: COLORS.surface, fg: COLORS.indigo },
-              { label: 'Consents', icon: 'shield-checkmark' as const, tab: 'Profile', bg: COLORS.surface, fg: COLORS.primary },
-            ].map((a) => (
-              <TouchableOpacity
-                key={a.label}
-                onPress={() => navigation.navigate(a.tab)}
-                activeOpacity={0.8}
-                style={[styles.actionChip, SHADOW.soft, { backgroundColor: a.bg }]}
-              >
-                <Ionicons name={a.icon} size={16} color={a.fg} />
-                <Text style={[styles.actionChipTxt, { color: a.bg === COLORS.primary ? '#FFFFFF' : COLORS.ink }]}>
-                  {a.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          {user?.patient?.allergies && user.patient.allergies.length > 0 && (
-            <BannerAlert tone="amber" message={`Allergies on file: ${user.patient.allergies.join(', ')}`} />
-          )}
-
           {loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
+            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 48 }} />
           ) : (
             <>
-              {/* Readiness Summary Card */}
-              <SurfaceCard>
+              {/* Signature Deep Emerald-Teal Health Readiness Hero */}
+              <GradientHero>
                 <View style={styles.rowBetween}>
                   <View>
-                    <Text style={styles.cardEyebrow}>HEALTH READINESS</Text>
-                    <Text style={styles.scoreBig}>{healthScore}<Text style={styles.scoreDenom}> / 100</Text></Text>
+                    <Text style={styles.heroEyebrow}>HEALTH READINESS</Text>
+                    <Text style={styles.heroScore}>
+                      {healthScore}
+                      <Text style={styles.heroDenom}> / 100</Text>
+                    </Text>
                   </View>
-                  <StatusPill
-                    label={user?.patient?.bloodType ? `Blood ${user.patient.bloodType}` : user?.patient?.city || 'Active'}
-                    tone="teal"
-                  />
+                  <View style={styles.heroPill}>
+                    <Ionicons name="water" size={12} color="#5EEAD4" />
+                    <Text style={styles.heroPillTxt}>
+                      {user?.patient?.bloodType ? `Blood ${user.patient.bloodType}` : user?.patient?.city || 'Active'}
+                    </Text>
+                  </View>
                 </View>
                 <View style={{ marginTop: 12 }}>
-                  <ProgressBar progress={healthScore / 100} color={COLORS.primary} height={8} />
+                  <ProgressBar
+                    progress={healthScore / 100}
+                    color="#5EEAD4"
+                    trackColor="rgba(255,255,255,0.2)"
+                    height={7}
+                  />
                 </View>
-              </SurfaceCard>
+                <Text style={styles.heroFoot}>
+                  {abnormalLabs > 0
+                    ? `${abnormalLabs} of ${labs.length} lab markers flagged for clinician follow-up`
+                    : `${labs.length} lab markers tracked · All within expected range`}
+                </Text>
+              </GradientHero>
 
-              {/* 2x2 Bento Grid */}
-              <View style={styles.bentoGrid}>
-                {bentoStats.map((s) => (
-                  <SurfaceCard
-                    key={s.label}
-                    style={{ width: kpiColumns === 4 ? '23.5%' : '48%', padding: 16, marginBottom: 12 }}
+              {/* 4-Column Quick Action Grid (Zero Horizontal Clipping!) */}
+              <View style={styles.quickGrid}>
+                {quickActions.map((a) => (
+                  <TouchableOpacity
+                    key={a.label}
+                    onPress={() => navigation.navigate(a.tab)}
+                    activeOpacity={0.8}
+                    style={[styles.quickTile, SHADOW.soft]}
                   >
-                    <View style={styles.rowBetween}>
-                      <View style={[styles.bentoIcon, { backgroundColor: s.bg }]}>
-                        <Ionicons name={s.icon} size={18} color={s.fg} />
-                      </View>
-                      {s.sub ? <Text style={styles.bentoSub}>{s.sub}</Text> : null}
+                    <View style={[styles.quickIcon, { backgroundColor: a.bg }]}>
+                      <Ionicons name={a.icon} size={19} color={a.fg} />
                     </View>
-                    <Text style={styles.bentoVal}>{s.value}</Text>
-                    <Text style={styles.bentoLbl}>{s.label}</Text>
-                  </SurfaceCard>
+                    <Text style={styles.quickLbl} numberOfLines={1}>{a.label}</Text>
+                  </TouchableOpacity>
                 ))}
               </View>
 
-              {/* Latest Vitals Strip */}
+              {/* High-Contrast Clinical Allergy Alert */}
+              {user?.patient?.allergies && user.patient.allergies.length > 0 && (
+                <BannerAlert
+                  tone="rose"
+                  title="Clinical Allergy Alert"
+                  message={`Recorded allergies: ${user.patient.allergies.join(', ')}`}
+                />
+              )}
+
+              {/* Latest Vitals Strip (Cleanly Rounded Numbers!) */}
               <SectionTitle title="Latest Vitals" action="Log new" onAction={() => navigation.navigate('Health')} />
               {latestVital ? (
                 <SurfaceCard>
                   <View style={styles.vitalsRow}>
                     <View style={styles.vitalCell}>
-                      <Ionicons name="heart" size={16} color={COLORS.rose} />
-                      <Text style={styles.vitalVal}>{latestVital.systolic ?? '--'}/{latestVital.diastolic ?? '--'}</Text>
+                      <View style={[styles.vitalDot, { backgroundColor: COLORS.roseBg }]}>
+                        <Ionicons name="heart" size={14} color={COLORS.rose} />
+                      </View>
+                      <Text style={styles.vitalVal} numberOfLines={1}>
+                        {formatNumber(latestVital.systolic, 0)}/{formatNumber(latestVital.diastolic, 0)}
+                      </Text>
                       <Text style={styles.vitalLbl}>BP mmHg</Text>
                     </View>
                     <View style={styles.vitalDiv} />
                     <View style={styles.vitalCell}>
-                      <Ionicons name="pulse" size={16} color={COLORS.primary} />
-                      <Text style={styles.vitalVal}>{latestVital.heartRate ?? '--'}</Text>
+                      <View style={[styles.vitalDot, { backgroundColor: COLORS.primarySoft }]}>
+                        <Ionicons name="pulse" size={14} color={COLORS.primary} />
+                      </View>
+                      <Text style={styles.vitalVal} numberOfLines={1}>
+                        {formatNumber(latestVital.heartRate, 0)}
+                      </Text>
                       <Text style={styles.vitalLbl}>Heart bpm</Text>
                     </View>
                     <View style={styles.vitalDiv} />
                     <View style={styles.vitalCell}>
-                      <Ionicons name="water" size={16} color={COLORS.sky} />
-                      <Text style={styles.vitalVal}>{latestVital.spo2 ?? '--'}%</Text>
+                      <View style={[styles.vitalDot, { backgroundColor: COLORS.skyBg }]}>
+                        <Ionicons name="water" size={14} color={COLORS.sky} />
+                      </View>
+                      <Text style={styles.vitalVal} numberOfLines={1}>
+                        {formatNumber(latestVital.spo2, 1)}%
+                      </Text>
                       <Text style={styles.vitalLbl}>SpO2</Text>
                     </View>
                   </View>
                 </SurfaceCard>
               ) : (
                 <SurfaceCard>
-                  <EmptyView icon="heart-outline" title="No vitals recorded" subtitle="Tap Log new to record blood pressure, heart rate, or glucose." />
+                  <EmptyView icon="heart-outline" title="No vitals recorded" subtitle="Tap Log new to track blood pressure, heart rate, or glucose." />
                 </SurfaceCard>
               )}
 
-              {/* Upcoming Appointment */}
+              {/* 2x2 Bento Summary Grid */}
+              <View style={styles.bentoGrid}>
+                {bentoStats.map((s) => (
+                  <TouchableOpacity
+                    key={s.label}
+                    activeOpacity={0.82}
+                    onPress={() => navigation.navigate(s.tab)}
+                    style={[styles.bentoCard, SHADOW.soft, { width: kpiColumns === 4 ? '23.5%' : '48.2%' }]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <View style={[styles.bentoIcon, { backgroundColor: s.bg }]}>
+                        <Ionicons name={s.icon} size={17} color={s.fg} />
+                      </View>
+                      <Text style={styles.bentoSub} numberOfLines={1}>{s.sub}</Text>
+                    </View>
+                    <Text style={styles.bentoVal}>{s.value}</Text>
+                    <Text style={styles.bentoLbl}>{s.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Next Consultation */}
               <SectionTitle title="Next Consultation" action="Find Doctor" onAction={() => navigation.navigate('FindDoctor')} />
               {upcomingApt ? (
                 <SurfaceCard>
                   <View style={styles.rowBetween}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
                       <AvatarCircle name={upcomingApt.clinician?.fullName || 'Doctor'} size={44} tone="sky" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.docTitle} numberOfLines={1}>{upcomingApt.clinician?.fullName || 'Specialist'}</Text>
@@ -229,12 +267,14 @@ export default function PatientHomeScreen() {
                         </Text>
                       </View>
                     </View>
-                    <StatusPill label={upcomingApt.status} tone={upcomingApt.status === 'confirmed' ? 'emerald' : 'amber'} />
+                    <StatusPill label={upcomingApt.status} tone={statusTone(upcomingApt.status)} />
                   </View>
-                  <Text style={styles.aptTime}>
-                    {new Date(upcomingApt.scheduledAt).toLocaleString()} · PKR {upcomingApt.consultationFee || 0}
-                  </Text>
-                  {upcomingApt.meetLink ? (
+                  <View style={styles.aptMetaRow}>
+                    <Ionicons name="calendar-outline" size={14} color={COLORS.muted} />
+                    <Text style={styles.aptTime}>{formatDateTime(upcomingApt.scheduledAt)}</Text>
+                    <Text style={styles.aptFee}>{formatPKR(upcomingApt.consultationFee)}</Text>
+                  </View>
+                  {upcomingApt.status === 'confirmed' && upcomingApt.meetLink ? (
                     <ActionButton
                       title="Join Video Consultation"
                       icon="videocam"
@@ -246,7 +286,7 @@ export default function PatientHomeScreen() {
                 </SurfaceCard>
               ) : (
                 <SurfaceCard>
-                  <EmptyView icon="calendar-outline" title="No upcoming visits" subtitle="Match with verified Pakistani doctors in seconds." />
+                  <EmptyView icon="calendar-outline" title="No upcoming visits" subtitle="Match with verified Pakistani specialists in seconds." />
                 </SurfaceCard>
               )}
 
@@ -264,7 +304,9 @@ export default function PatientHomeScreen() {
                         label={ins.category || 'Insight'}
                         tone={ins.severity === 'high' ? 'rose' : ins.severity === 'moderate' ? 'amber' : 'teal'}
                       />
-                      <Text style={styles.bentoSub}>{ins.trendDirection || 'stable'}</Text>
+                      <Text style={styles.trendTxt}>
+                        Trend: {formatEnum(ins.trendDirection || 'stable')}
+                      </Text>
                     </View>
                     <Text style={styles.insightTxt}>{ins.insightText}</Text>
                   </SurfaceCard>
@@ -285,55 +327,100 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
   greetRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  greetSmall: { fontSize: 12.5, color: COLORS.muted, fontWeight: '600' },
-  greetName: { fontSize: 22, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.4 },
+  greetSmall: { fontSize: 12, color: COLORS.muted, fontWeight: '600' },
+  greetName: { fontSize: 21, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.4 },
   bellBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellDot: {
     position: 'absolute',
-    top: 11,
-    right: 12,
+    top: 10,
+    right: 11,
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: COLORS.rose,
   },
-  actionsRow: { gap: 10, paddingBottom: 16 },
-  actionChip: {
+  heroEyebrow: { fontSize: 10.5, fontWeight: '800', color: 'rgba(255,255,255,0.75)', letterSpacing: 1 },
+  heroScore: { fontSize: 32, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.8, marginTop: 2 },
+  heroDenom: { fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,0.72)' },
+  heroPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 15,
-    paddingVertical: 11,
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
   },
-  actionChipTxt: { fontSize: 13, fontWeight: '700' },
+  heroPillTxt: { fontSize: 11.5, fontWeight: '700', color: '#FFFFFF' },
+  heroFoot: { fontSize: 12, color: 'rgba(255,255,255,0.82)', marginTop: 10, fontWeight: '500' },
+  quickGrid: { flexDirection: 'row', gap: 9, marginBottom: 14 },
+  quickTile: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+  },
+  quickIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  quickLbl: { fontSize: 11.5, fontWeight: '700', color: COLORS.ink },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  cardEyebrow: { fontSize: 11, fontWeight: '700', color: COLORS.muted, letterSpacing: 0.8 },
-  scoreBig: { fontSize: 28, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.6, marginTop: 2 },
-  scoreDenom: { fontSize: 15, fontWeight: '600', color: COLORS.muted },
-  bentoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  bentoIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  bentoSub: { fontSize: 11, fontWeight: '600', color: COLORS.muted },
-  bentoVal: { fontSize: 24, fontWeight: '800', color: COLORS.ink, marginTop: 12, letterSpacing: -0.5 },
-  bentoLbl: { fontSize: 12.5, color: COLORS.muted, marginTop: 2, fontWeight: '600' },
   vitalsRow: { flexDirection: 'row', alignItems: 'center' },
-  vitalCell: { flex: 1, alignItems: 'center', gap: 3 },
-  vitalDiv: { width: 1, height: 42, backgroundColor: COLORS.divider },
-  vitalVal: { fontSize: 18, fontWeight: '800', color: COLORS.ink, marginTop: 2 },
+  vitalCell: { flex: 1, alignItems: 'center', gap: 4 },
+  vitalDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  vitalDiv: { width: 1, height: 48, backgroundColor: COLORS.border },
+  vitalVal: { fontSize: 17, fontWeight: '800', color: COLORS.ink, fontVariant: ['tabular-nums'] },
   vitalLbl: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
-  docTitle: { fontSize: 15.5, fontWeight: '700', color: COLORS.ink },
-  docSub: { fontSize: 12.5, color: COLORS.muted, marginTop: 2 },
-  aptTime: { fontSize: 12.5, color: COLORS.inkSecondary, marginTop: 12, fontWeight: '600' },
-  insightTxt: { fontSize: 13.5, color: COLORS.inkSecondary, lineHeight: 20, marginTop: 10 },
+  bentoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 2 },
+  bentoCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    marginBottom: 11,
+  },
+  bentoIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  bentoSub: { fontSize: 10.5, fontWeight: '700', color: COLORS.muted, maxWidth: '62%' },
+  bentoVal: { fontSize: 23, fontWeight: '800', color: COLORS.ink, marginTop: 10, letterSpacing: -0.5 },
+  bentoLbl: { fontSize: 12, color: COLORS.muted, marginTop: 1, fontWeight: '600' },
+  docTitle: { fontSize: 15, fontWeight: '800', color: COLORS.ink },
+  docSub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  aptMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.divider,
+  },
+  aptTime: { fontSize: 12.5, color: COLORS.inkSecondary, fontWeight: '600', flex: 1 },
+  aptFee: { fontSize: 13.5, fontWeight: '800', color: COLORS.primary },
+  trendTxt: { fontSize: 11.5, fontWeight: '700', color: COLORS.muted },
+  insightTxt: { fontSize: 13.5, color: COLORS.inkSecondary, lineHeight: 20, marginTop: 9 },
 });
