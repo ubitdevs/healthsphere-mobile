@@ -40,6 +40,13 @@ export default function HealthHubScreen() {
   const [glucose, setGlucose] = useState('108');
   const [saving, setSaving] = useState(false);
 
+  // Symptom triage modal
+  const [symModal, setSymModal] = useState(false);
+  const [symText, setSymText] = useState('mild headache, fatigue');
+  const [symSeverity, setSymSeverity] = useState('4');
+  const [symDuration, setSymDuration] = useState('2 days');
+  const [savingSym, setSavingSym] = useState(false);
+
   // Drug interaction check
   const [interactionResult, setInteractionResult] = useState<string | null>(null);
   const [checkingIx, setCheckingIx] = useState(false);
@@ -88,6 +95,28 @@ export default function HealthHubScreen() {
     }
   };
 
+  const handleLogSymptom = async () => {
+    if (!patientId) return;
+    const list = symText.split(',').map((s) => s.trim()).filter(Boolean);
+    if (list.length === 0) return;
+    setSavingSym(true);
+    try {
+      await patientsApi.logSymptoms(patientId, {
+        symptoms: list,
+        severity: Math.min(10, Math.max(1, Number(symSeverity) || 4)),
+        duration: symDuration || '1 day',
+        notes: 'Logged from HealthSphere Android APK',
+      });
+      setSymModal(false);
+      setTab('symptoms');
+      loadAll();
+    } catch {
+      Alert.alert('Error', 'Could not log symptoms.');
+    } finally {
+      setSavingSym(false);
+    }
+  };
+
   const handleCheckInteractions = async () => {
     setCheckingIx(true);
     try {
@@ -119,9 +148,14 @@ export default function HealthHubScreen() {
         <ScreenContainer>
           <View style={styles.headRow}>
             <Text style={styles.title}>Health Records Hub</Text>
-            <TouchableOpacity onPress={() => setVitalModal(true)} style={styles.addBtn}>
-              <Text style={styles.addBtnText}>+ Log Vitals</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TouchableOpacity onPress={() => setSymModal(true)} style={[styles.addBtn, { backgroundColor: COLORS.info }]}>
+                <Text style={styles.addBtnText}>+ Symptom</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setVitalModal(true)} style={styles.addBtn}>
+                <Text style={styles.addBtnText}>+ Vitals</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Segmented Pills */}
@@ -243,6 +277,33 @@ export default function HealthHubScreen() {
             <View style={styles.grid2}>
               <PrimaryButton title="Cancel" variant="secondary" onPress={() => setVitalModal(false)} style={{ flex: 1 }} />
               <PrimaryButton title="Save Vitals" onPress={handleLogVital} loading={saving} style={{ flex: 1 }} />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Log Symptoms + AI Triage Modal */}
+      <Modal visible={symModal} transparent animationType="slide" onRequestClose={() => setSymModal(false)}>
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Log Symptoms for AI Triage</Text>
+            <View>
+              <Text style={styles.lbl}>Symptoms (comma separated)</Text>
+              <TextInput value={symText} onChangeText={setSymText} style={styles.input} placeholder="e.g. fever, cough, headache" />
+            </View>
+            <View style={styles.grid2}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.lbl}>Severity (1–10)</Text>
+                <TextInput value={symSeverity} onChangeText={setSymSeverity} keyboardType="numeric" style={styles.input} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.lbl}>Duration</Text>
+                <TextInput value={symDuration} onChangeText={setSymDuration} style={styles.input} />
+              </View>
+            </View>
+            <View style={styles.grid2}>
+              <PrimaryButton title="Cancel" variant="secondary" onPress={() => setSymModal(false)} style={{ flex: 1 }} />
+              <PrimaryButton title="Log & Run Triage" onPress={handleLogSymptom} loading={savingSym} style={{ flex: 1 }} />
             </View>
           </View>
         </View>

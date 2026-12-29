@@ -1,0 +1,79 @@
+name: Build HealthSphere Release APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: TypeScript type-check
+        run: npm run typecheck
+
+      - name: Expo Prebuild (Android)
+        env:
+          EXPO_PUBLIC_API_URL: https://healthsphere-api-production.up.railway.app/api/v1
+        run: npx expo prebuild --platform android --non-interactive
+
+      - name: Build Standalone Release APK (Gradle)
+        env:
+          EXPO_PUBLIC_API_URL: https://healthsphere-api-production.up.railway.app/api/v1
+          NODE_ENV: production
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -x lint
+
+      - name: Copy & Verify APK
+        run: |
+          ls -lh android/app/build/outputs/apk/release/
+          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v1.0.0.apk
+          ls -lh HealthSphere-v1.0.0.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HealthSphere-v1.0.0-APK
+          path: HealthSphere-v1.0.0.apk
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: HealthSphere Mobile v1.0.0 (Standalone Android APK)
+          body: |
+            Standalone signed Android Release APK for **HealthSphere** (UBIT, University of Karachi — BSCS FYP 2026).
+
+            - **No Expo Go or QR required** — install `HealthSphere-v1.0.0.apk` directly on any Android phone.
+            - **Connected Live** to `https://healthsphere-api-production.up.railway.app/api/v1` + Neon PostgreSQL 16.
+            - **Live Demo Logins:**
+              - Patient: `patient@demo.com` / `demo123`
+              - Real AKUH Cardiologist: `dr.abdul.baqi@healthsphere.pk` / `HealthSphere@2026`
+              - Ops Admin: `ops.admin@healthsphere.pk` / `HealthSphere@2026`
+          files: HealthSphere-v1.0.0.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
