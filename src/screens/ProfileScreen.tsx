@@ -8,14 +8,23 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { appointmentsApi, notificationsApi, patientsApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
-import { Badge, Card, EmptyState, PrimaryButton, ScreenContainer, SectionHeader } from '../components/UI';
+import {
+  AvatarMedallion,
+  Badge,
+  Card,
+  EmptyState,
+  PageHero,
+  PrimaryButton,
+  ScreenContainer,
+  SectionHeader,
+  TopBar,
+} from '../components/UI';
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
@@ -49,7 +58,7 @@ export default function ProfileScreen() {
   const toggleConsent = async (facilityId: string, granted: boolean) => {
     if (!patientId) return;
     setConsents((prev) =>
-      prev.map((c) => (c.facilityId === facilityId ? { ...c, granted } : c)),
+      prev.map((c) => ((c.facilityId || c.facility?.id) === facilityId ? { ...c, granted } : c)),
     );
     try {
       await patientsApi.updateConsent(patientId, facilityId, granted);
@@ -59,27 +68,49 @@ export default function ProfileScreen() {
     }
   };
 
+  const confirmSignOut = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out of HealthSphere?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
+    ]);
+  };
+
+  const displayName = user?.patient?.fullName || user?.clinician?.fullName || 'HealthSphere Account';
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.primary}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+          />
         }
       >
         <ScreenContainer>
-          <Card>
-            <View style={styles.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>
-                  {user?.patient?.fullName || user?.clinician?.fullName || 'HealthSphere Account'}
-                </Text>
-                <Text style={styles.email}>{user?.email}</Text>
-              </View>
-              <Badge label={(user?.role || 'user').toUpperCase()} tone="teal" />
-            </View>
-            <PrimaryButton title="Sign Out" variant="danger" onPress={logout} style={{ marginTop: 14 }} />
-          </Card>
+          <TopBar roleLabel={user?.role || 'Account'} />
+
+          <PageHero
+            title={displayName}
+            subtitle={user?.email || 'Authenticated session'}
+            badge={(user?.role || 'user').toUpperCase()}
+            right={<AvatarMedallion name={displayName} size={46} tone="teal" />}
+            footer={
+              <PrimaryButton
+                title="Sign Out"
+                icon="log-out-outline"
+                variant="danger"
+                size="sm"
+                onPress={confirmSignOut}
+              />
+            }
+          />
 
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 24 }} />
@@ -87,39 +118,51 @@ export default function ProfileScreen() {
             <>
               <SectionHeader title={`Appointments (${appointments.length})`} />
               {appointments.length === 0 ? (
-                <Card><EmptyState title="No appointments yet" /></Card>
+                <Card>
+                  <EmptyState title="No appointments yet" subtitle="Book a specialist from the Doctors tab." icon="calendar-outline" />
+                </Card>
               ) : (
                 appointments.slice(0, 6).map((apt) => (
                   <Card key={apt.id}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.itemTitle}>{apt.clinician?.fullName || apt.patient?.fullName || 'Consultation'}</Text>
+                      <Text style={styles.itemTitle} numberOfLines={1}>
+                        {apt.clinician?.fullName || apt.patient?.fullName || 'Consultation'}
+                      </Text>
                       <Badge
                         label={apt.status}
-                        tone={apt.status === 'completed' || apt.status === 'confirmed' ? 'green' : apt.status === 'cancelled' ? 'red' : 'amber'}
+                        tone={
+                          apt.status === 'completed' || apt.status === 'confirmed'
+                            ? 'green'
+                            : apt.status === 'cancelled'
+                              ? 'red'
+                              : 'amber'
+                        }
                       />
                     </View>
                     <Text style={styles.meta}>
-                      {new Date(apt.scheduledAt).toLocaleString()} • PKR {apt.consultationFee || 0} • Ref: {apt.bookingReference || '--'}
+                      {new Date(apt.scheduledAt).toLocaleString()} · PKR {apt.consultationFee || 0} · Ref: {apt.bookingReference || '--'}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <View style={styles.actionRow}>
                       {apt.meetLink ? (
-                        <TouchableOpacity
+                        <PrimaryButton
+                          title="Join Video"
+                          icon="videocam-outline"
+                          size="sm"
                           onPress={() => Linking.openURL(apt.meetLink)}
-                          style={{ backgroundColor: COLORS.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
-                        >
-                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>Join Video Call</Text>
-                        </TouchableOpacity>
+                          style={{ flex: 1 }}
+                        />
                       ) : null}
                       {(apt.status === 'requested' || apt.status === 'confirmed') && (
-                        <TouchableOpacity
+                        <PrimaryButton
+                          title="Cancel"
+                          variant="danger"
+                          size="sm"
                           onPress={async () => {
                             await appointmentsApi.update(apt.id, { status: 'cancelled' }).catch(() => {});
                             load();
                           }}
-                          style={{ backgroundColor: COLORS.dangerBg, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
-                        >
-                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.danger }}>Cancel</Text>
-                        </TouchableOpacity>
+                          style={{ flex: 1 }}
+                        />
                       )}
                     </View>
                   </Card>
@@ -128,18 +171,25 @@ export default function ProfileScreen() {
 
               {patientId && consents.length > 0 && (
                 <>
-                  <SectionHeader title="Hospital Data-Sharing Consents" />
+                  <SectionHeader
+                    title="Hospital Data-Sharing Consents"
+                    subtitle="Control which Pakistani facilities can access your EHR"
+                  />
                   <Card>
-                    {consents.slice(0, 8).map((c) => (
-                      <View key={c.facilityId || c.id} style={styles.consentRow}>
-                        <View style={{ flex: 1 }}>
+                    {consents.slice(0, 8).map((c, idx) => (
+                      <View
+                        key={c.facilityId || c.id}
+                        style={[styles.consentRow, idx === 0 && { paddingTop: 0, borderTopWidth: 0 }]}
+                      >
+                        <View style={{ flex: 1, paddingRight: 10 }}>
                           <Text style={styles.itemTitle}>{c.facility?.name || c.facilityName || 'Healthcare Facility'}</Text>
                           <Text style={styles.meta}>{c.facility?.city || 'Pakistan'}</Text>
                         </View>
                         <Switch
                           value={!!c.granted}
                           onValueChange={(val) => toggleConsent(c.facilityId || c.facility?.id, val)}
-                          trackColor={{ false: COLORS.border, true: COLORS.primary }}
+                          trackColor={{ false: COLORS.borderInput, true: COLORS.primary }}
+                          thumbColor="#FFFFFF"
                         />
                       </View>
                     ))}
@@ -155,12 +205,21 @@ export default function ProfileScreen() {
                   load();
                 }}
               />
-              {notifications.slice(0, 5).map((n) => (
-                <Card key={n.id}>
-                  <Text style={styles.itemTitle}>{n.title}</Text>
-                  <Text style={styles.meta}>{n.body}</Text>
+              {notifications.length === 0 ? (
+                <Card>
+                  <EmptyState title="All caught up" subtitle="No new notifications." icon="notifications-outline" />
                 </Card>
-              ))}
+              ) : (
+                notifications.slice(0, 6).map((n) => (
+                  <Card key={n.id}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.itemTitle}>{n.title}</Text>
+                      {!n.isRead && <Badge label="New" tone="teal" />}
+                    </View>
+                    <Text style={styles.meta}>{n.body || n.message}</Text>
+                  </Card>
+                ))
+              )}
             </>
           )}
         </ScreenContainer>
@@ -171,11 +230,17 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingVertical: 14, paddingBottom: 32 },
+  scroll: { paddingBottom: 24 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  name: { fontSize: 18, fontWeight: '900', color: COLORS.ink },
-  email: { fontSize: 12.5, color: COLORS.muted, marginTop: 2 },
-  itemTitle: { fontSize: 14, fontWeight: '800', color: COLORS.ink, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
-  consentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink, flex: 1 },
+  meta: { fontSize: 12, color: COLORS.muted, marginTop: 3, lineHeight: 17 },
+  actionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderLight,
+  },
 });

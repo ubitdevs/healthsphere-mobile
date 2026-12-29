@@ -6,14 +6,21 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { adminApi } from '../api/endpoints';
-import { COLORS, SHADOW } from '../theme/theme';
-import { Badge, Card, ScreenContainer, SectionHeader } from '../components/UI';
+import { COLORS } from '../theme/theme';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  PageHero,
+  PrimaryButton,
+  ScreenContainer,
+  SectionHeader,
+  TopBar,
+} from '../components/UI';
 
 export default function AdminHomeScreen() {
   const [loading, setLoading] = useState(true);
@@ -52,36 +59,50 @@ export default function AdminHomeScreen() {
     }
   };
 
+  const toggleRate = () => {
+    const nextRate = (settings?.commissionRatePct ?? 15) === 15 ? 12 : 15;
+    adminApi
+      .updateSettings({ commissionRatePct: nextRate })
+      .then(() => {
+        Alert.alert('Updated', `Global platform commission set to ${nextRate}%.`);
+        load();
+      })
+      .catch(() => Alert.alert('Error', 'Could not update commission setting.'));
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.primary}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+          />
         }
       >
         <ScreenContainer>
-          <LinearGradient colors={['#0F172A', COLORS.primaryDark]} style={[styles.hero, SHADOW.elevated]}>
-            <Text style={styles.eyebrow}>ADMIN GOVERNANCE &amp; LEDGER</Text>
-            <Text style={styles.heroName}>HealthSphere Operations</Text>
-            <Text style={styles.heroMeta}>
-              Commission Rate: {settings?.commissionRatePct ?? 15}% ({settings?.currency || 'PKR'})
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                const nextRate = (settings?.commissionRatePct ?? 15) === 15 ? 12 : 15;
-                adminApi.updateSettings({ commissionRatePct: nextRate }).then(() => {
-                  Alert.alert('Updated', `Global platform commission set to ${nextRate}%.`);
-                  load();
-                }).catch(() => Alert.alert('Error', 'Could not update commission setting.'));
-              }}
-              style={{ marginTop: 10, alignSelf: 'flex-start', backgroundColor: 'rgba(20,184,166,0.25)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
-            >
-              <Text style={{ color: '#CCFBF1', fontSize: 11.5, fontWeight: '700' }}>
-                Toggle Rate (15% ↔ 12%)
-              </Text>
-            </TouchableOpacity>
-          </LinearGradient>
+          <TopBar roleLabel="Admin" />
+
+          <PageHero
+            title="Platform Operations"
+            subtitle={`Global Commission Rate: ${settings?.commissionRatePct ?? 15}% (${settings?.currency || 'PKR'})`}
+            badge="Governance & Ledger"
+            footer={
+              <PrimaryButton
+                title={`Switch Commission Rate (${(settings?.commissionRatePct ?? 15) === 15 ? '15% → 12%' : '12% → 15%'})`}
+                variant="secondary"
+                size="sm"
+                icon="options-outline"
+                onPress={toggleRate}
+              />
+            }
+          />
 
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
@@ -89,43 +110,53 @@ export default function AdminHomeScreen() {
             <>
               <View style={styles.grid}>
                 <Card style={styles.statCard}>
-                  <Text style={styles.statVal}>{metrics?.totals?.users ?? metrics?.users ?? '--'}</Text>
                   <Text style={styles.statLbl}>Live Users</Text>
+                  <Text style={styles.statVal}>{metrics?.totals?.users ?? metrics?.users ?? '--'}</Text>
                 </Card>
                 <Card style={styles.statCard}>
-                  <Text style={styles.statVal}>{metrics?.totals?.clinicians ?? metrics?.clinicians ?? '--'}</Text>
                   <Text style={styles.statLbl}>Clinicians</Text>
+                  <Text style={styles.statVal}>{metrics?.totals?.clinicians ?? metrics?.clinicians ?? '--'}</Text>
                 </Card>
                 <Card style={styles.statCard}>
+                  <Text style={styles.statLbl}>Hospitals &amp; Labs</Text>
                   <Text style={styles.statVal}>{metrics?.totals?.facilities ?? metrics?.facilities ?? '--'}</Text>
-                  <Text style={styles.statLbl}>Hospitals/Labs</Text>
                 </Card>
                 <Card style={styles.statCard}>
-                  <Text style={styles.statVal}>{commissions.length}</Text>
-                  <Text style={styles.statLbl}>Commission Ledgers</Text>
+                  <Text style={styles.statLbl}>Ledger Entries</Text>
+                  <Text style={[styles.statVal, { color: COLORS.primary }]}>{commissions.length}</Text>
                 </Card>
               </View>
 
               <SectionHeader title="Commission Ledgers (PKR)" />
-              {commissions.slice(0, 12).map((l) => (
-                <Card key={l.id}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{l.clinician?.fullName || 'Clinician Payout'}</Text>
-                    <Badge
-                      label={l.status}
-                      tone={l.status === 'settled' ? 'green' : l.status === 'earned' ? 'blue' : 'amber'}
-                    />
-                  </View>
-                  <Text style={styles.meta}>
-                    Gross: PKR {l.grossAmount} • Platform ({l.commissionRate}%): PKR {l.commissionAmount} • Payout: PKR {l.clinicianPayout}
-                  </Text>
-                  {l.status === 'earned' && (
-                    <TouchableOpacity onPress={() => settle(l.id)} style={styles.settleBtn}>
-                      <Text style={styles.settleTxt}>Mark Settled</Text>
-                    </TouchableOpacity>
-                  )}
+              {commissions.length === 0 ? (
+                <Card>
+                  <EmptyState title="No commission ledgers yet" icon="receipt-outline" />
                 </Card>
-              ))}
+              ) : (
+                commissions.slice(0, 12).map((l) => (
+                  <Card key={l.id}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.itemTitle}>{l.clinician?.fullName || 'Clinician Payout'}</Text>
+                      <Badge
+                        label={l.status}
+                        tone={l.status === 'settled' ? 'green' : l.status === 'earned' ? 'blue' : 'amber'}
+                      />
+                    </View>
+                    <Text style={styles.meta}>
+                      Gross: PKR {l.grossAmount} · Platform ({l.commissionRate}%): PKR {l.commissionAmount} · Payout: PKR {l.clinicianPayout}
+                    </Text>
+                    {l.status === 'earned' && (
+                      <PrimaryButton
+                        title="Mark Payout Settled"
+                        size="sm"
+                        icon="checkmark-circle-outline"
+                        onPress={() => settle(l.id)}
+                        style={{ marginTop: 10 }}
+                      />
+                    )}
+                  </Card>
+                ))
+              )}
             </>
           )}
         </ScreenContainer>
@@ -136,18 +167,12 @@ export default function AdminHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingVertical: 14, paddingBottom: 32 },
-  hero: { borderRadius: 22, padding: 20, marginBottom: 14 },
-  eyebrow: { fontSize: 10, fontWeight: '800', color: COLORS.accent, letterSpacing: 1 },
-  heroName: { fontSize: 22, fontWeight: '900', color: '#FFFFFF', marginTop: 4 },
-  heroMeta: { fontSize: 12.5, color: COLORS.primaryLight, marginTop: 4 },
+  scroll: { paddingBottom: 24 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  statCard: { width: '48.2%' },
-  statVal: { fontSize: 20, fontWeight: '900', color: COLORS.primary },
-  statLbl: { fontSize: 12, color: COLORS.muted, marginTop: 3 },
+  statCard: { width: '48.2%', padding: 14 },
+  statLbl: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted },
+  statVal: { fontSize: 20, fontWeight: '800', color: COLORS.ink, marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14, fontWeight: '800', color: COLORS.ink, flex: 1 },
+  itemTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
   meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
-  settleBtn: { marginTop: 10, backgroundColor: COLORS.success, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, alignSelf: 'flex-start' },
-  settleTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
 });

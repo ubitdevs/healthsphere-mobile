@@ -7,14 +7,23 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { adminApi, facilitiesApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
-import { Badge, Card, EmptyState, PrimaryButton, ScreenContainer } from '../components/UI';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  InputField,
+  PageHero,
+  PrimaryButton,
+  ScreenContainer,
+  TopBar,
+} from '../components/UI';
 
 const RESOURCES = [
   ['users', 'Users'],
@@ -42,19 +51,22 @@ export default function AdminExplorerScreen() {
   const [facType, setFacType] = useState('hospital');
   const [savingFac, setSavingFac] = useState(false);
 
-  const load = useCallback(async (key = resKey) => {
-    setLoading(true);
-    try {
-      const r = await adminApi.resource(key);
-      const list = Array.isArray(r.data) ? r.data : r.data?.data || r.data?.items || [];
-      setItems(list);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [resKey]);
+  const load = useCallback(
+    async (key = resKey) => {
+      setLoading(true);
+      try {
+        const r = await adminApi.resource(key);
+        const list = Array.isArray(r.data) ? r.data : r.data?.data || r.data?.items || [];
+        setItems(list);
+      } catch {
+        setItems([]);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [resKey],
+  );
 
   useEffect(() => {
     load(resKey);
@@ -98,21 +110,41 @@ export default function AdminExplorerScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(resKey); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.primary}
+            onRefresh={() => {
+              setRefreshing(true);
+              load(resKey);
+            }}
+          />
         }
       >
         <ScreenContainer>
-          <View style={styles.rowBetween}>
-            <Text style={styles.title}>Admin Resource Explorer</Text>
-            <TouchableOpacity onPress={() => setFacModal(true)} style={styles.addBtn}>
-              <Text style={styles.addBtnTxt}>+ Facility</Text>
-            </TouchableOpacity>
-          </View>
+          <TopBar roleLabel="Explorer" />
+
+          <PageHero
+            title="Resource Explorer"
+            subtitle="Inspect and govern all 10 live PostgreSQL clinical and marketplace collections."
+            footer={
+              <PrimaryButton
+                title="Add Healthcare Facility"
+                icon="add-outline"
+                size="sm"
+                onPress={() => setFacModal(true)}
+              />
+            }
+          />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
             {RESOURCES.map(([k, lbl]) => (
-              <TouchableOpacity key={k} onPress={() => setResKey(k)} style={[styles.pill, resKey === k && styles.pillActive]}>
+              <TouchableOpacity
+                key={k}
+                onPress={() => setResKey(k)}
+                style={[styles.pill, resKey === k && styles.pillActive]}
+              >
                 <Text style={[styles.pillTxt, resKey === k && styles.pillTxtActive]}>{lbl}</Text>
               </TouchableOpacity>
             ))}
@@ -121,7 +153,9 @@ export default function AdminExplorerScreen() {
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
           ) : items.length === 0 ? (
-            <Card><EmptyState title="No items found" /></Card>
+            <Card>
+              <EmptyState title="No records found" icon="layers-outline" />
+            </Card>
           ) : (
             items.slice(0, 30).map((it, idx) => (
               <Card key={it.id || idx}>
@@ -138,25 +172,33 @@ export default function AdminExplorerScreen() {
                   {it.specialty || it.organization || it.city || it.insightText || it.message || it.reason || it.email || ''}
                 </Text>
                 {resKey === 'users' && (
-                  <TouchableOpacity onPress={() => toggleUser(it)} style={styles.actionBtn}>
-                    <Text style={styles.actionTxt}>{it.isActive ? 'Deactivate User' : 'Activate User'}</Text>
-                  </TouchableOpacity>
+                  <PrimaryButton
+                    title={it.isActive ? 'Deactivate User' : 'Activate User'}
+                    variant={it.isActive ? 'danger' : 'secondary'}
+                    size="sm"
+                    onPress={() => toggleUser(it)}
+                    style={{ marginTop: 10 }}
+                  />
                 )}
                 {resKey === 'facilities' && (
-                  <TouchableOpacity onPress={() => toggleFacility(it)} style={styles.actionBtn}>
-                    <Text style={styles.actionTxt}>{it.isActive ? 'Disable Facility' : 'Enable Facility'}</Text>
-                  </TouchableOpacity>
+                  <PrimaryButton
+                    title={it.isActive ? 'Disable Facility' : 'Enable Facility'}
+                    variant={it.isActive ? 'danger' : 'secondary'}
+                    size="sm"
+                    onPress={() => toggleFacility(it)}
+                    style={{ marginTop: 10 }}
+                  />
                 )}
                 {resKey === 'contact-messages' && it.status !== 'resolved' && (
-                  <TouchableOpacity
+                  <PrimaryButton
+                    title="Mark Resolved"
+                    size="sm"
                     onPress={async () => {
                       await adminApi.updateContactStatus(it.id, 'resolved');
                       load(resKey);
                     }}
-                    style={styles.actionBtn}
-                  >
-                    <Text style={styles.actionTxt}>Mark Resolved</Text>
-                  </TouchableOpacity>
+                    style={{ marginTop: 10 }}
+                  />
                 )}
               </Card>
             ))
@@ -165,12 +207,18 @@ export default function AdminExplorerScreen() {
       </ScrollView>
 
       <Modal visible={facModal} transparent animationType="slide" onRequestClose={() => setFacModal(false)}>
-        <View style={styles.modalBg}>
+        <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add Healthcare Facility</Text>
-            <TextInput value={facName} onChangeText={setFacName} placeholder="Facility Name (e.g. Patel Hospital)" style={styles.input} />
-            <TextInput value={facCity} onChangeText={setFacCity} placeholder="City (Karachi / Lahore / Islamabad)" style={styles.input} />
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add Healthcare Facility</Text>
+              <TouchableOpacity onPress={() => setFacModal(false)}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+            <InputField label="Facility Name" value={facName} onChangeText={setFacName} placeholder="e.g. Patel Hospital" />
+            <InputField label="City" value={facCity} onChangeText={setFacCity} placeholder="Karachi / Lahore / Islamabad" />
+            <Text style={styles.fieldLabel}>Facility Type</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
               {['hospital', 'lab', 'clinic', 'pharmacy'].map((t) => (
                 <TouchableOpacity key={t} onPress={() => setFacType(t)} style={[styles.pill, facType === t && styles.pillActive]}>
                   <Text style={[styles.pillTxt, facType === t && styles.pillTxtActive]}>{t}</Text>
@@ -190,22 +238,32 @@ export default function AdminExplorerScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingVertical: 14, paddingBottom: 32 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
-  addBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
-  addBtnTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  tabs: { gap: 8, paddingVertical: 12 },
-  pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+  scroll: { paddingBottom: 24 },
+  tabs: { gap: 7, paddingBottom: 12 },
+  pill: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
   pillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  pillTxt: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary },
-  pillTxtActive: { color: '#FFFFFF' },
-  itemTitle: { fontSize: 14, fontWeight: '800', color: COLORS.ink, flex: 1 },
+  pillTxt: { fontSize: 12, fontWeight: '600', color: COLORS.inkSecondary },
+  pillTxtActive: { color: '#FFFFFF', fontWeight: '700' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  itemTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
   meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
-  actionBtn: { marginTop: 8, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: COLORS.primarySoft },
-  actionTxt: { fontSize: 11.5, fontWeight: '700', color: COLORS.primary },
-  modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
-  modalCard: { backgroundColor: COLORS.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.ink },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: COLORS.ink, backgroundColor: COLORS.surfaceAlt },
+  fieldLabel: { fontSize: 12.5, fontWeight: '600', color: COLORS.inkSecondary, marginBottom: 6 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  modalTitle: { fontSize: 17, fontWeight: '700', color: COLORS.ink },
 });

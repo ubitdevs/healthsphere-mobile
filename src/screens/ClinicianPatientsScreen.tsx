@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -15,7 +14,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { cliniciansApi, patientsApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
-import { Badge, Card, EmptyState, PrimaryButton, ScreenContainer } from '../components/UI';
+import {
+  AvatarMedallion,
+  Badge,
+  Card,
+  EmptyState,
+  InlineAlert,
+  InputField,
+  PageHero,
+  PrimaryButton,
+  ScreenContainer,
+  SectionHeader,
+  TopBar,
+} from '../components/UI';
 
 export default function ClinicianPatientsScreen() {
   const { user } = useAuth();
@@ -76,31 +87,52 @@ export default function ClinicianPatientsScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.primary}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+          />
         }
       >
         <ScreenContainer>
-          <Text style={styles.title}>Assigned &amp; Consented Patients</Text>
-          <Text style={styles.sub}>Tap any patient to inspect allergies, lab trends, and private clinical notes.</Text>
+          <TopBar roleLabel="Patients" />
+
+          <PageHero
+            title="Assigned & Consented Patients"
+            subtitle="Tap any patient to inspect allergies, 12-month labs, and private doctor-only clinical notes."
+          />
 
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
           ) : patients.length === 0 ? (
-            <Card><EmptyState title="No assigned patients yet" /></Card>
+            <Card>
+              <EmptyState title="No assigned patients yet" icon="people-outline" />
+            </Card>
           ) : (
             patients.map((p) => (
-              <TouchableOpacity key={p.id} activeOpacity={0.85} onPress={() => openPatient(p)}>
+              <TouchableOpacity key={p.id} activeOpacity={0.8} onPress={() => openPatient(p)}>
                 <Card>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.name}>{p.fullName}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                      <AvatarMedallion name={p.fullName || 'Patient'} size={40} tone="teal" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.name}>{p.fullName}</Text>
+                        <Text style={styles.meta}>
+                          {p.city || 'Pakistan'} · {(p.chronicConditions || []).join(', ') || 'No chronic conditions'}
+                        </Text>
+                      </View>
+                    </View>
                     <Badge label={p.bloodType || p.gender || 'Patient'} tone="teal" />
                   </View>
-                  <Text style={styles.meta}>
-                    {p.city || 'Pakistan'} • Conditions: {(p.chronicConditions || []).join(', ') || 'None'}
-                  </Text>
                   {p.allergies?.length > 0 && (
-                    <Text style={styles.allergy}>Allergies: {p.allergies.join(', ')}</Text>
+                    <View style={{ marginTop: 10 }}>
+                      <InlineAlert tone="red" message={`Allergies: ${p.allergies.join(', ')}`} />
+                    </View>
                   )}
                 </Card>
               </TouchableOpacity>
@@ -111,33 +143,29 @@ export default function ClinicianPatientsScreen() {
 
       <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>
         <SafeAreaView style={styles.safe}>
-          <ScrollView contentContainerStyle={styles.scroll}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <ScreenContainer>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.title}>{selected?.fullName}</Text>
-                  <Text style={styles.sub}>
-                    {selected?.city} • Blood {selected?.bloodType || '--'} • {(selected?.chronicConditions || []).join(', ')}
-                  </Text>
-                </View>
-                <PrimaryButton title="Close" variant="secondary" onPress={() => setSelected(null)} />
-              </View>
+              <PageHero
+                title={selected?.fullName || 'Patient Profile'}
+                subtitle={`${selected?.city || 'Pakistan'} · Blood ${selected?.bloodType || '--'} · ${(selected?.chronicConditions || []).join(', ')}`}
+                right={<PrimaryButton title="Close" variant="secondary" size="sm" onPress={() => setSelected(null)} />}
+              />
 
               <Card>
-                <Text style={styles.secTitle}>Add Private Clinical Note</Text>
-                <TextInput
+                <Text style={styles.cardHeading}>Add Private Clinical Note</Text>
+                <InputField
                   value={noteText}
                   onChangeText={setNoteText}
                   placeholder="Enter private doctor-only clinical observation..."
                   multiline
-                  style={styles.textarea}
+                  style={{ minHeight: 76, textAlignVertical: 'top' }}
                 />
-                <PrimaryButton title="Save Private Note" onPress={addNote} loading={savingNote} style={{ marginTop: 10 }} />
+                <PrimaryButton title="Save Private Note" size="sm" onPress={addNote} loading={savingNote} />
               </Card>
 
-              <Text style={styles.secTitle}>Clinical Notes ({notes.length})</Text>
+              <SectionHeader title={`Private Clinical Notes (${notes.length})`} />
               {notes.length === 0 ? (
-                <Card><EmptyState title="No private notes yet" /></Card>
+                <Card><EmptyState title="No private notes yet" icon="document-text-outline" /></Card>
               ) : (
                 notes.map((n) => (
                   <Card key={n.id}>
@@ -147,12 +175,12 @@ export default function ClinicianPatientsScreen() {
                 ))
               )}
 
-              <Text style={styles.secTitle}>Recent Lab Results ({labs.length})</Text>
+              <SectionHeader title={`Recent Lab Results (${labs.length})`} />
               {labs.slice(0, 8).map((l) => (
                 <Card key={l.id}>
                   <View style={styles.rowBetween}>
                     <Text style={styles.name}>{l.testName}</Text>
-                    <Badge label={l.isAbnormal ? 'ABNORMAL' : 'NORMAL'} tone={l.isAbnormal ? 'red' : 'green'} />
+                    <Badge label={l.isAbnormal ? 'Abnormal' : 'Normal'} tone={l.isAbnormal ? 'red' : 'green'} />
                   </View>
                   <Text style={styles.meta}>{l.value} {l.unit} (Ref: {l.referenceRange})</Text>
                 </Card>
@@ -167,14 +195,10 @@ export default function ClinicianPatientsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingVertical: 14, paddingBottom: 32 },
-  title: { fontSize: 21, fontWeight: '900', color: COLORS.ink },
-  sub: { fontSize: 12.5, color: COLORS.muted, marginTop: 3, marginBottom: 12 },
+  scroll: { paddingBottom: 24 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  name: { fontSize: 15, fontWeight: '800', color: COLORS.ink, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
-  allergy: { fontSize: 12, color: COLORS.danger, fontWeight: '700', marginTop: 4 },
-  secTitle: { fontSize: 15, fontWeight: '800', color: COLORS.ink, marginTop: 12, marginBottom: 8 },
-  body: { fontSize: 13.5, color: COLORS.ink, lineHeight: 19 },
-  textarea: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 12, minHeight: 80, textAlignVertical: 'top', marginTop: 8, backgroundColor: COLORS.surfaceAlt, color: COLORS.ink },
+  name: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink },
+  meta: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  cardHeading: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, marginBottom: 8 },
+  body: { fontSize: 13.5, color: COLORS.inkSecondary, lineHeight: 19 },
 });

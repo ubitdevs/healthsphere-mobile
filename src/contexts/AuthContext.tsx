@@ -11,6 +11,8 @@ export interface AuthUser {
     fullName: string;
     city?: string;
     bloodType?: string;
+    dob?: string;
+    gender?: string;
     allergies?: string[];
     chronicConditions?: string[];
     medications?: string[];
@@ -26,18 +28,23 @@ export interface AuthUser {
   };
 }
 
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  role: 'patient' | 'clinician';
+  fullName: string;
+  city?: string;
+  gender?: string;
+  dob?: string;
+  specialty?: string;
+  facilityName?: string;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: {
-    email: string;
-    password: string;
-    fullName: string;
-    city: string;
-    gender: string;
-    dob: string;
-  }) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -77,18 +84,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(me.data);
   };
 
-  const register = async (payload: {
-    email: string;
-    password: string;
-    fullName: string;
-    city: string;
-    gender: string;
-    dob: string;
-  }) => {
-    const res = await authApi.register({ ...payload, role: 'patient' });
-    const access = res.data?.accessToken || res.data?.access_token;
-    const refresh = res.data?.refreshToken || res.data?.refresh_token;
-    if (!access) throw new Error('Registration did not return a token');
+  const register = async (payload: RegisterPayload) => {
+    const res = await authApi.register(payload);
+    let access = res.data?.accessToken || res.data?.access_token;
+    let refresh = res.data?.refreshToken || res.data?.refresh_token;
+    if (!access) {
+      // Match Web LoginPage behavior: auto-login right after register
+      const loginRes = await authApi.login(payload.email.trim(), payload.password);
+      access = loginRes.data?.accessToken || loginRes.data?.access_token;
+      refresh = loginRes.data?.refreshToken || loginRes.data?.refresh_token;
+    }
+    if (!access) throw new Error('Account created, please sign in.');
     await saveTokens(access, refresh);
     const me = await authApi.me();
     setUser(me.data);
@@ -99,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const refresh = await getRefreshToken();
       if (refresh) await authApi.logout(refresh);
     } catch {
-      // ignore network error on logout
+      // ignore network errors on sign out
     }
     await clearTokens();
     setUser(null);

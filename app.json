@@ -2,7 +2,7 @@
   "expo": {
     "name": "HealthSphere",
     "slug": "healthsphere-mobile",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,17 +10,17 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#042F2E"
+      "backgroundColor": "#F6F8FB"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "pk.ubit.healthsphere"
     },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#042F2E"
+        "backgroundColor": "#0F766E"
       },
       "package": "pk.ubit.healthsphere"
     },

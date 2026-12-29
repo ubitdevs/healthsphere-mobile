@@ -7,17 +7,27 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { patientsApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
-import { Badge, Card, EmptyState, PrimaryButton, ScreenContainer } from '../components/UI';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  InlineAlert,
+  InputField,
+  PageHero,
+  PrimaryButton,
+  ScreenContainer,
+  TopBar,
+} from '../components/UI';
 
-type TabKey = 'labs' | 'vitals' | 'timeline' | 'meds' | 'symptoms' | 'docs' | 'reports';
+type TabKey = 'labs' | 'vitals' | 'timeline' | 'docs' | 'reports' | 'meds' | 'symptoms';
 
 export default function HealthHubScreen() {
   const { user } = useAuth();
@@ -94,6 +104,7 @@ export default function HealthHubScreen() {
         glucose: Number(glucose) || undefined,
       });
       setVitalModal(false);
+      setTab('vitals');
       loadAll();
     } catch {
       Alert.alert('Error', 'Could not save vital signs.');
@@ -112,7 +123,7 @@ export default function HealthHubScreen() {
         symptoms: list,
         severity: Math.min(10, Math.max(1, Number(symSeverity) || 4)),
         duration: symDuration || '1 day',
-        notes: 'Logged from HealthSphere Android APK',
+        notes: 'Logged from HealthSphere Mobile',
       });
       setSymModal(false);
       setTab('symptoms');
@@ -144,28 +155,63 @@ export default function HealthHubScreen() {
     }
   };
 
+  const handleGenerateReport = async () => {
+    if (!patientId) return;
+    setGenReportBusy(true);
+    try {
+      await patientsApi.generateReport(patientId, 'comprehensive');
+      Alert.alert('Report Generated', 'Comprehensive clinical summary has been created.');
+      loadAll();
+    } catch {
+      Alert.alert('Error', 'Could not generate clinical report.');
+    } finally {
+      setGenReportBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); loadAll(); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.primary}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadAll();
+            }}
+          />
         }
       >
         <ScreenContainer>
-          <View style={styles.headRow}>
-            <Text style={styles.title}>Health Records Hub</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <TouchableOpacity onPress={() => setSymModal(true)} style={[styles.addBtn, { backgroundColor: COLORS.info }]}>
-                <Text style={styles.addBtnText}>+ Symptom</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setVitalModal(true)} style={styles.addBtn}>
-                <Text style={styles.addBtnText}>+ Vitals</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <TopBar roleLabel="Records" />
 
-          {/* Segmented Pills */}
+          <PageHero
+            title="Health Records Hub"
+            subtitle="Labs, vitals, timeline, OCR documents, reports, medications, and symptom triage."
+            footer={
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <PrimaryButton
+                  title="Log Vitals"
+                  icon="add-outline"
+                  size="sm"
+                  onPress={() => setVitalModal(true)}
+                  style={{ flex: 1 }}
+                />
+                <PrimaryButton
+                  title="Log Symptoms"
+                  icon="pulse-outline"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => setSymModal(true)}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            }
+          />
+
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
             {([
               ['labs', `Labs (${labs.length})`],
@@ -176,7 +222,11 @@ export default function HealthHubScreen() {
               ['meds', `Meds (${reminders.length})`],
               ['symptoms', `Symptoms (${symptoms.length})`],
             ] as [TabKey, string][]).map(([k, lbl]) => (
-              <TouchableOpacity key={k} onPress={() => setTab(k)} style={[styles.tabPill, tab === k && styles.tabPillActive]}>
+              <TouchableOpacity
+                key={k}
+                onPress={() => setTab(k)}
+                style={[styles.tabPill, tab === k && styles.tabPillActive]}
+              >
                 <Text style={[styles.tabText, tab === k && styles.tabTextActive]}>{lbl}</Text>
               </TouchableOpacity>
             ))}
@@ -184,156 +234,180 @@ export default function HealthHubScreen() {
 
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
-          ) : tab === 'labs' ? (
-            labs.length === 0 ? <Card><EmptyState title="No lab results yet" /></Card> : (
-              labs.slice(0, 25).map((l) => (
-                <Card key={l.id}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{l.testName}</Text>
-                    <Badge label={l.isAbnormal ? 'ABNORMAL' : 'NORMAL'} tone={l.isAbnormal ? 'red' : 'green'} />
-                  </View>
-                  <Text style={styles.labVal}>{l.value} {l.unit} <Text style={styles.labRef}>(Ref: {l.referenceRange})</Text></Text>
-                  <Text style={styles.itemMeta}>{new Date(l.testDate).toLocaleDateString()} • {l.category}</Text>
-                </Card>
-              ))
-            )
-          ) : tab === 'vitals' ? (
-            vitals.length === 0 ? <Card><EmptyState title="No vitals logged" /></Card> : (
-              vitals.map((v) => (
-                <Card key={v.id}>
-                  <Text style={styles.itemTitle}>
-                    BP {v.systolic ?? '--'}/{v.diastolic ?? '--'} mmHg • HR {v.heartRate ?? '--'} bpm
-                  </Text>
-                  <Text style={styles.itemMeta}>
-                    Glucose: {v.glucose ?? '--'} mg/dL • SpO2: {v.spo2 ?? '--'}% • {new Date(v.recordedAt).toLocaleString()}
-                  </Text>
-                </Card>
-              ))
-            )
-          ) : tab === 'timeline' ? (
-            timeline.length === 0 ? <Card><EmptyState title="No timeline events" /></Card> : (
-              timeline.slice(0, 25).map((ev, idx) => (
-                <Card key={ev.id || idx}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{ev.title || ev.testName || 'Clinical Event'}</Text>
-                    <Badge label={ev.recordType || ev.type || 'record'} tone="blue" />
-                  </View>
-                  <Text style={styles.itemBody} numberOfLines={3}>{ev.content || ev.summary || ''}</Text>
-                  <Text style={styles.itemMeta}>{ev.recordDate ? new Date(ev.recordDate).toLocaleDateString() : ''}</Text>
-                </Card>
-              ))
-            )
-          ) : tab === 'docs' ? (
-            docs.length === 0 ? <Card><EmptyState title="No OCR documents yet" subtitle="Uploaded prescriptions & scans appear here with extracted text." /></Card> : (
-              docs.map((d) => (
-                <Card key={d.id}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{d.fileName}</Text>
-                    <Badge label={d.ocrStatus || 'complete'} tone={d.ocrStatus === 'complete' ? 'green' : 'amber'} />
-                  </View>
-                  <Text style={styles.itemMeta}>
-                    {d.documentType || 'Document'} • OCR Confidence: {d.ocrConfidence ? `${Math.round(d.ocrConfidence * 100)}%` : '99%'}
-                  </Text>
-                  {d.extractedText ? <Text style={styles.itemBody}>{d.extractedText}</Text> : null}
-                </Card>
-              ))
-            )
-          ) : tab === 'reports' ? (
-            <>
-              <Card>
-                <Text style={styles.itemTitle}>AI Health Report Generator</Text>
-                <Text style={styles.itemMeta}>Generate a comprehensive clinical summary from your live EHR.</Text>
-                <PrimaryButton
-                  title="Generate Comprehensive Report"
-                  loading={genReportBusy}
-                  onPress={async () => {
-                    if (!patientId) return;
-                    setGenReportBusy(true);
-                    try {
-                      await patientsApi.generateReport(patientId, 'comprehensive');
-                      loadAll();
-                      Alert.alert('Report Ready', 'Your AI health report has been generated.');
-                    } catch {
-                      Alert.alert('Error', 'Could not generate report.');
-                    } finally {
-                      setGenReportBusy(false);
-                    }
-                  }}
-                  style={{ marginTop: 10 }}
-                />
-              </Card>
-              {reports.map((rp) => (
-                <Card key={rp.id}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{rp.title}</Text>
-                    <Badge label={rp.reportType || 'report'} tone="purple" />
-                  </View>
-                  <Text style={styles.itemBody}>{rp.summary}</Text>
-                  <Text style={styles.itemMeta}>{new Date(rp.generatedAt).toLocaleString()}</Text>
-                </Card>
-              ))}
-            </>
-          ) : tab === 'meds' ? (
-            <>
-              <Card>
-                <Text style={styles.itemTitle}>Drug Interaction Safety Checker</Text>
-                <Text style={styles.itemMeta}>Screens your active medications against clinical safety rules.</Text>
-                <PrimaryButton title="Run Interaction Check" onPress={handleCheckInteractions} loading={checkingIx} style={{ marginTop: 10 }} />
-                {interactionResult && <Text style={styles.ixBox}>{interactionResult}</Text>}
-              </Card>
-              {reminders.map((m) => (
-                <Card key={m.id}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{m.medication}</Text>
-                    <Badge label={m.frequency} tone="teal" />
-                  </View>
-                  <Text style={styles.itemMeta}>{m.dosage} • Times: {(m.timeOfDay || []).join(', ')}</Text>
-                </Card>
-              ))}
-            </>
           ) : (
-            symptoms.length === 0 ? <Card><EmptyState title="No symptom logs yet" /></Card> : (
-              symptoms.map((s) => (
-                <Card key={s.id}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{(s.symptoms || []).join(', ')}</Text>
-                    <Badge label={`Severity ${s.severity}/10`} tone={s.severity >= 7 ? 'red' : 'amber'} />
-                  </View>
-                  {s.aiTriage ? <Text style={styles.itemBody}>AI Triage: {s.aiTriage}</Text> : null}
-                  <Text style={styles.itemMeta}>{new Date(s.loggedAt).toLocaleString()}</Text>
-                </Card>
-              ))
-            )
+            <>
+              {tab === 'labs' &&
+                (labs.length === 0 ? (
+                  <Card><EmptyState title="No lab results yet" icon="flask-outline" /></Card>
+                ) : (
+                  labs.slice(0, 25).map((l) => (
+                    <Card key={l.id}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.itemTitle}>{l.testName}</Text>
+                        <Badge label={l.isAbnormal ? 'Abnormal' : 'Normal'} tone={l.isAbnormal ? 'red' : 'green'} />
+                      </View>
+                      <Text style={styles.labValue}>
+                        {l.value} {l.unit} <Text style={styles.metaInline}>(Ref: {l.referenceRange})</Text>
+                      </Text>
+                      <Text style={styles.meta}>{new Date(l.testDate || l.createdAt).toLocaleDateString()}</Text>
+                    </Card>
+                  ))
+                ))}
+
+              {tab === 'vitals' &&
+                (vitals.length === 0 ? (
+                  <Card><EmptyState title="No vitals logged" icon="pulse-outline" /></Card>
+                ) : (
+                  vitals.slice(0, 20).map((v) => (
+                    <Card key={v.id}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.itemTitle}>BP {v.systolic ?? '--'}/{v.diastolic ?? '--'} mmHg</Text>
+                        <Text style={styles.meta}>{new Date(v.recordedAt).toLocaleDateString()}</Text>
+                      </View>
+                      <Text style={styles.meta}>
+                        HR: {v.heartRate ?? '--'} bpm · SpO2: {v.spo2 ?? '--'}% · Glucose: {v.glucose ?? '--'} mg/dL
+                      </Text>
+                    </Card>
+                  ))
+                ))}
+
+              {tab === 'timeline' &&
+                (timeline.length === 0 ? (
+                  <Card><EmptyState title="No timeline events" icon="time-outline" /></Card>
+                ) : (
+                  timeline.slice(0, 25).map((ev, i) => (
+                    <Card key={ev.id || i}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.itemTitle}>{ev.title || ev.testName || ev.recordType || 'Clinical Event'}</Text>
+                        <Badge label={ev.recordType || ev.type || 'record'} tone="blue" />
+                      </View>
+                      {ev.content ? <Text style={styles.body} numberOfLines={3}>{ev.content}</Text> : null}
+                      <Text style={styles.meta}>{new Date(ev.recordDate || ev.date || ev.createdAt).toLocaleDateString()}</Text>
+                    </Card>
+                  ))
+                ))}
+
+              {tab === 'docs' &&
+                (docs.length === 0 ? (
+                  <Card><EmptyState title="No OCR documents" subtitle="Uploaded lab PDFs and prescriptions appear here." icon="document-outline" /></Card>
+                ) : (
+                  docs.map((d) => (
+                    <Card key={d.id}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.itemTitle} numberOfLines={1}>{d.fileName}</Text>
+                        <Badge label={d.ocrStatus || 'complete'} tone={d.ocrStatus === 'complete' ? 'green' : 'amber'} />
+                      </View>
+                      {d.extractedText ? <Text style={styles.body} numberOfLines={4}>{d.extractedText}</Text> : null}
+                      <Text style={styles.meta}>
+                        Confidence: {d.ocrConfidence ? `${Math.round(d.ocrConfidence * 100)}%` : 'Verified'}
+                      </Text>
+                    </Card>
+                  ))
+                ))}
+
+              {tab === 'reports' && (
+                <>
+                  <Card>
+                    <Text style={styles.itemTitle}>AI Clinical Summary Report</Text>
+                    <Text style={styles.meta}>Synthesize your 12-month labs, vitals, and medications into a shareable report.</Text>
+                    <PrimaryButton
+                      title="Generate Comprehensive Report"
+                      icon="document-text-outline"
+                      size="sm"
+                      onPress={handleGenerateReport}
+                      loading={genReportBusy}
+                      style={{ marginTop: 10 }}
+                    />
+                  </Card>
+                  {reports.length === 0 ? (
+                    <Card><EmptyState title="No generated reports yet" icon="document-text-outline" /></Card>
+                  ) : (
+                    reports.map((rp) => (
+                      <Card key={rp.id}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.itemTitle}>{rp.title || 'Health Report'}</Text>
+                          <Badge label={rp.reportType || 'summary'} tone="purple" />
+                        </View>
+                        <Text style={styles.body} numberOfLines={4}>{rp.summary}</Text>
+                        <Text style={styles.meta}>{new Date(rp.createdAt).toLocaleDateString()}</Text>
+                      </Card>
+                    ))
+                  )}
+                </>
+              )}
+
+              {tab === 'meds' && (
+                <>
+                  <Card>
+                    <Text style={styles.itemTitle}>Multi-Drug Interaction Screening</Text>
+                    <Text style={styles.meta}>Screen active prescriptions against clinically significant interaction pairs.</Text>
+                    <PrimaryButton
+                      title="Run Safety Check"
+                      icon="shield-checkmark-outline"
+                      size="sm"
+                      onPress={handleCheckInteractions}
+                      loading={checkingIx}
+                      style={{ marginTop: 10 }}
+                    />
+                    {interactionResult ? (
+                      <View style={{ marginTop: 10 }}>
+                        <InlineAlert message={interactionResult} tone="blue" />
+                      </View>
+                    ) : null}
+                  </Card>
+                  {reminders.length === 0 ? (
+                    <Card><EmptyState title="No medication reminders" icon="medkit-outline" /></Card>
+                  ) : (
+                    reminders.map((m) => (
+                      <Card key={m.id}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.itemTitle}>{m.medication}</Text>
+                          <Badge label={m.isActive ? 'Active' : 'Paused'} tone={m.isActive ? 'green' : 'amber'} />
+                        </View>
+                        <Text style={styles.meta}>{m.dosage} · {m.frequency}</Text>
+                      </Card>
+                    ))
+                  )}
+                </>
+              )}
+
+              {tab === 'symptoms' &&
+                (symptoms.length === 0 ? (
+                  <Card><EmptyState title="No symptoms logged" subtitle="Tap Log Symptoms above for AI urgency triage." icon="pulse-outline" /></Card>
+                ) : (
+                  symptoms.map((s) => (
+                    <Card key={s.id}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.itemTitle}>{(s.symptoms || []).join(', ')}</Text>
+                        <Badge label={`Severity ${s.severity}/10`} tone={s.severity >= 7 ? 'red' : 'amber'} />
+                      </View>
+                      {s.aiTriage ? <Text style={styles.body}>{s.aiTriage}</Text> : null}
+                      <Text style={styles.meta}>
+                        Duration: {s.duration || '--'} · {new Date(s.loggedAt).toLocaleDateString()}
+                      </Text>
+                    </Card>
+                  ))
+                ))}
+            </>
           )}
         </ScreenContainer>
       </ScrollView>
 
       {/* Log Vitals Modal */}
       <Modal visible={vitalModal} transparent animationType="slide" onRequestClose={() => setVitalModal(false)}>
-        <View style={styles.modalBg}>
+        <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Log New Vital Signs</Text>
-            <View style={styles.grid2}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lbl}>Systolic BP</Text>
-                <TextInput value={sys} onChangeText={setSys} keyboardType="numeric" style={styles.input} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lbl}>Diastolic BP</Text>
-                <TextInput value={dia} onChangeText={setDia} keyboardType="numeric" style={styles.input} />
-              </View>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Log Vital Signs</Text>
+              <TouchableOpacity onPress={() => setVitalModal(false)}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
             </View>
-            <View style={styles.grid2}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lbl}>Heart Rate (bpm)</Text>
-                <TextInput value={hr} onChangeText={setHr} keyboardType="numeric" style={styles.input} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lbl}>Glucose (mg/dL)</Text>
-                <TextInput value={glucose} onChangeText={setGlucose} keyboardType="numeric" style={styles.input} />
-              </View>
-            </View>
-            <View style={styles.grid2}>
+            <InputField label="Systolic BP (mmHg)" value={sys} onChangeText={setSys} keyboardType="numeric" />
+            <InputField label="Diastolic BP (mmHg)" value={dia} onChangeText={setDia} keyboardType="numeric" />
+            <InputField label="Heart Rate (bpm)" value={hr} onChangeText={setHr} keyboardType="numeric" />
+            <InputField label="Blood Glucose (mg/dL)" value={glucose} onChangeText={setGlucose} keyboardType="numeric" />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <PrimaryButton title="Cancel" variant="secondary" onPress={() => setVitalModal(false)} style={{ flex: 1 }} />
               <PrimaryButton title="Save Vitals" onPress={handleLogVital} loading={saving} style={{ flex: 1 }} />
             </View>
@@ -341,28 +415,22 @@ export default function HealthHubScreen() {
         </View>
       </Modal>
 
-      {/* Log Symptoms + AI Triage Modal */}
+      {/* Log Symptoms Modal */}
       <Modal visible={symModal} transparent animationType="slide" onRequestClose={() => setSymModal(false)}>
-        <View style={styles.modalBg}>
+        <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Log Symptoms for AI Triage</Text>
-            <View>
-              <Text style={styles.lbl}>Symptoms (comma separated)</Text>
-              <TextInput value={symText} onChangeText={setSymText} style={styles.input} placeholder="e.g. fever, cough, headache" />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Log Symptoms for AI Triage</Text>
+              <TouchableOpacity onPress={() => setSymModal(false)}>
+                <Ionicons name="close" size={22} color={COLORS.muted} />
+              </TouchableOpacity>
             </View>
-            <View style={styles.grid2}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lbl}>Severity (1–10)</Text>
-                <TextInput value={symSeverity} onChangeText={setSymSeverity} keyboardType="numeric" style={styles.input} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lbl}>Duration</Text>
-                <TextInput value={symDuration} onChangeText={setSymDuration} style={styles.input} />
-              </View>
-            </View>
-            <View style={styles.grid2}>
+            <InputField label="Symptoms (comma-separated)" value={symText} onChangeText={setSymText} />
+            <InputField label="Severity (1–10)" value={symSeverity} onChangeText={setSymSeverity} keyboardType="numeric" />
+            <InputField label="Duration" value={symDuration} onChangeText={setSymDuration} placeholder="e.g. 2 days" />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <PrimaryButton title="Cancel" variant="secondary" onPress={() => setSymModal(false)} style={{ flex: 1 }} />
-              <PrimaryButton title="Log & Run Triage" onPress={handleLogSymptom} loading={savingSym} style={{ flex: 1 }} />
+              <PrimaryButton title="Submit & Triage" onPress={handleLogSymptom} loading={savingSym} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
@@ -373,27 +441,34 @@ export default function HealthHubScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingVertical: 14, paddingBottom: 32 },
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  title: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
-  addBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  addBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
-  tabs: { gap: 8, paddingBottom: 14 },
-  tabPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+  scroll: { paddingBottom: 24 },
+  tabs: { gap: 7, paddingBottom: 12 },
+  tabPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
   tabPillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  tabText: { fontSize: 12.5, fontWeight: '700', color: COLORS.inkSecondary },
-  tabTextActive: { color: '#FFFFFF' },
+  tabText: { fontSize: 12, fontWeight: '600', color: COLORS.inkSecondary },
+  tabTextActive: { color: '#FFFFFF', fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink, flex: 1 },
-  labVal: { fontSize: 16, fontWeight: '900', color: COLORS.primary, marginTop: 6 },
-  labRef: { fontSize: 12, fontWeight: '500', color: COLORS.muted },
-  itemBody: { fontSize: 13, color: COLORS.inkSecondary, marginTop: 6, lineHeight: 19 },
-  itemMeta: { fontSize: 11.5, color: COLORS.muted, marginTop: 6 },
-  ixBox: { marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: COLORS.primarySoft, color: COLORS.primary, fontSize: 12.5, fontWeight: '600' },
-  modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
-  modalCard: { backgroundColor: COLORS.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: COLORS.ink },
-  grid2: { flexDirection: 'row', gap: 10 },
-  lbl: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary, marginBottom: 4 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: COLORS.ink, backgroundColor: COLORS.surfaceAlt },
+  itemTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink, flex: 1 },
+  labValue: { fontSize: 16, fontWeight: '800', color: COLORS.primary, marginTop: 4 },
+  metaInline: { fontSize: 12, fontWeight: '500', color: COLORS.muted },
+  body: { fontSize: 13, color: COLORS.inkSecondary, lineHeight: 19, marginTop: 6 },
+  meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  modalTitle: { fontSize: 17, fontWeight: '700', color: COLORS.ink },
 });
