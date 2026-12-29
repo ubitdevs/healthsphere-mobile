@@ -50,27 +50,28 @@ jobs:
       - name: Copy & Verify APK
         run: |
           ls -lh android/app/build/outputs/apk/release/
-          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v4.0.0.apk
-          ls -lh HealthSphere-v4.0.0.apk
+          cp android/app/build/outputs/apk/release/app-release.apk HealthSphere-v5.0.0.apk
+          ls -lh HealthSphere-v5.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HealthSphere-v4.0.0-APK
-          path: HealthSphere-v4.0.0.apk
+          name: HealthSphere-v5.0.0-APK
+          path: HealthSphere-v5.0.0.apk
 
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.0
-          name: HealthSphere Mobile v4.0.0 (Modern Material 3 & Apple Health Redesign)
+          tag_name: v5.0.0
+          name: HealthSphere Mobile v5.0.0 (Full Visual & UX Overhaul)
           body: |
-            Complete modern mobile redesign of **HealthSphere Mobile v4.0.0** following Material Design 3 & Apple Health mobile UX standards (UBIT, University of Karachi — BSCS FYP 2026).
+            Complete visual, clinical data, and usability overhaul of **HealthSphere Mobile v5.0.0** — audited and verified screen-by-screen across all 3 portals (UBIT, University of Karachi — BSCS FYP 2026).
 
-            - **Modern Native Mobile Architecture:** Borderless soft-elevated Bento cards on alabaster `#F5F7FA`, Material 3 active-capsule bottom tab bar, full-screen native auth with soft-filled focusable inputs, drag-handle bottom sheets, Zocdoc-style specialist cards, ChatGPT-style bilingual AI chat, and centered profile settings.
-            - **Full 3-Portal Parity:** Patient, Clinician & Admin portals wired live to Railway API + Neon PostgreSQL 16.
-            - **Standalone Direct Install:** Install `HealthSphere-v4.0.0.apk` directly on any Android phone.
-          files: HealthSphere-v4.0.0.apk
+            - **Auth & Splash:** Deep emerald-teal curved brand hero, crisp bordered inputs, clean 2-column registration with zero fake pre-filled defaults, and clear Quick Demo Access cards.
+            - **Patient Portal:** Deep teal Health Readiness hero, 4-column Quick Actions (no clipping), properly rounded clinical vitals (fixed SpO2 float overflow), interactive Date + Time Slot + Video/In-Person booking sheet, fixed `Prof. Dr.` initials, search bar, compact Labs with All/Flagged filters, and clean full-width AI prompt cards.
+            - **Doctor Portal:** Accurate 85% Net Payout hero, searchable patient roster, Patient Chart modal with Allergy & Chronic Condition alerts + dated lab results, and dedicated Clinical AI Copilot persona.
+            - **Admin Portal:** All 4 live KPI counts fixed, Platform Commission card, 3-column financial ledger cards with status filters, searchable Directory with Full Name + Role badges, self-admin protection, and working cross-platform Sign Out.
+          files: HealthSphere-v5.0.0.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
