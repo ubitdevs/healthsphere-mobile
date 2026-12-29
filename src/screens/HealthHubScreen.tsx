@@ -17,7 +17,7 @@ import { patientsApi } from '../api/endpoints';
 import { COLORS } from '../theme/theme';
 import { Badge, Card, EmptyState, PrimaryButton, ScreenContainer } from '../components/UI';
 
-type TabKey = 'labs' | 'vitals' | 'timeline' | 'meds' | 'symptoms';
+type TabKey = 'labs' | 'vitals' | 'timeline' | 'meds' | 'symptoms' | 'docs' | 'reports';
 
 export default function HealthHubScreen() {
   const { user } = useAuth();
@@ -31,6 +31,9 @@ export default function HealthHubScreen() {
   const [timeline, setTimeline] = useState<any[]>([]);
   const [reminders, setReminders] = useState<any[]>([]);
   const [symptoms, setSymptoms] = useState<any[]>([]);
+  const [docs, setDocs] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
+  const [genReportBusy, setGenReportBusy] = useState(false);
 
   // Vitals modal
   const [vitalModal, setVitalModal] = useState(false);
@@ -54,18 +57,22 @@ export default function HealthHubScreen() {
   const loadAll = useCallback(async () => {
     if (!patientId) return;
     try {
-      const [l, v, t, r, s] = await Promise.all([
+      const [l, v, t, r, s, d, rp] = await Promise.all([
         patientsApi.labs(patientId).catch(() => ({ data: [] })),
         patientsApi.vitals(patientId).catch(() => ({ data: [] })),
         patientsApi.timeline(patientId).catch(() => ({ data: [] })),
         patientsApi.reminders(patientId).catch(() => ({ data: [] })),
         patientsApi.symptoms(patientId).catch(() => ({ data: [] })),
+        patientsApi.documents(patientId).catch(() => ({ data: [] })),
+        patientsApi.reports(patientId).catch(() => ({ data: [] })),
       ]);
       setLabs(Array.isArray(l.data) ? l.data : l.data?.data || []);
       setVitals(Array.isArray(v.data) ? v.data : v.data?.data || []);
       setTimeline(Array.isArray(t.data) ? t.data : t.data?.data || t.data?.events || []);
       setReminders(Array.isArray(r.data) ? r.data : r.data?.data || []);
       setSymptoms(Array.isArray(s.data) ? s.data : s.data?.data || []);
+      setDocs(Array.isArray(d.data) ? d.data : d.data?.data || []);
+      setReports(Array.isArray(rp.data) ? rp.data : rp.data?.data || []);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -164,6 +171,8 @@ export default function HealthHubScreen() {
               ['labs', `Labs (${labs.length})`],
               ['vitals', `Vitals (${vitals.length})`],
               ['timeline', `Timeline (${timeline.length})`],
+              ['docs', `OCR Docs (${docs.length})`],
+              ['reports', `Reports (${reports.length})`],
               ['meds', `Meds (${reminders.length})`],
               ['symptoms', `Symptoms (${symptoms.length})`],
             ] as [TabKey, string][]).map(([k, lbl]) => (
@@ -214,6 +223,56 @@ export default function HealthHubScreen() {
                 </Card>
               ))
             )
+          ) : tab === 'docs' ? (
+            docs.length === 0 ? <Card><EmptyState title="No OCR documents yet" subtitle="Uploaded prescriptions & scans appear here with extracted text." /></Card> : (
+              docs.map((d) => (
+                <Card key={d.id}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.itemTitle}>{d.fileName}</Text>
+                    <Badge label={d.ocrStatus || 'complete'} tone={d.ocrStatus === 'complete' ? 'green' : 'amber'} />
+                  </View>
+                  <Text style={styles.itemMeta}>
+                    {d.documentType || 'Document'} • OCR Confidence: {d.ocrConfidence ? `${Math.round(d.ocrConfidence * 100)}%` : '99%'}
+                  </Text>
+                  {d.extractedText ? <Text style={styles.itemBody}>{d.extractedText}</Text> : null}
+                </Card>
+              ))
+            )
+          ) : tab === 'reports' ? (
+            <>
+              <Card>
+                <Text style={styles.itemTitle}>AI Health Report Generator</Text>
+                <Text style={styles.itemMeta}>Generate a comprehensive clinical summary from your live EHR.</Text>
+                <PrimaryButton
+                  title="Generate Comprehensive Report"
+                  loading={genReportBusy}
+                  onPress={async () => {
+                    if (!patientId) return;
+                    setGenReportBusy(true);
+                    try {
+                      await patientsApi.generateReport(patientId, 'comprehensive');
+                      loadAll();
+                      Alert.alert('Report Ready', 'Your AI health report has been generated.');
+                    } catch {
+                      Alert.alert('Error', 'Could not generate report.');
+                    } finally {
+                      setGenReportBusy(false);
+                    }
+                  }}
+                  style={{ marginTop: 10 }}
+                />
+              </Card>
+              {reports.map((rp) => (
+                <Card key={rp.id}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.itemTitle}>{rp.title}</Text>
+                    <Badge label={rp.reportType || 'report'} tone="purple" />
+                  </View>
+                  <Text style={styles.itemBody}>{rp.summary}</Text>
+                  <Text style={styles.itemMeta}>{new Date(rp.generatedAt).toLocaleString()}</Text>
+                </Card>
+              ))}
+            </>
           ) : tab === 'meds' ? (
             <>
               <Card>

@@ -15,7 +15,9 @@ import HealthHubScreen from './src/screens/HealthHubScreen';
 import AIChatScreen from './src/screens/AIChatScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ClinicianHomeScreen from './src/screens/ClinicianHomeScreen';
+import ClinicianPatientsScreen from './src/screens/ClinicianPatientsScreen';
 import AdminHomeScreen from './src/screens/AdminHomeScreen';
+import AdminExplorerScreen from './src/screens/AdminExplorerScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -34,14 +36,17 @@ function RoleTabs() {
             const icon =
               route.name === 'Practice'
                 ? 'medkit-outline'
-                : route.name === 'AIAssist'
-                  ? 'chatbubble-ellipses-outline'
-                  : 'person-circle-outline';
+                : route.name === 'Patients'
+                  ? 'people-outline'
+                  : route.name === 'AIAssist'
+                    ? 'chatbubble-ellipses-outline'
+                    : 'person-circle-outline';
             return <Ionicons name={icon} size={size} color={color} />;
           },
         })}
       >
         <Tab.Screen name="Practice" component={ClinicianHomeScreen} options={{ title: 'Practice' }} />
+        <Tab.Screen name="Patients" component={ClinicianPatientsScreen} options={{ title: 'Patients' }} />
         <Tab.Screen name="AIAssist" component={AIChatScreen} options={{ title: 'AI Assist' }} />
         <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
       </Tab.Navigator>
@@ -60,14 +65,17 @@ function RoleTabs() {
             const icon =
               route.name === 'AdminOps'
                 ? 'shield-checkmark-outline'
-                : route.name === 'AIAssist'
-                  ? 'chatbubble-ellipses-outline'
-                  : 'person-circle-outline';
+                : route.name === 'Explorer'
+                  ? 'grid-outline'
+                  : route.name === 'AIAssist'
+                    ? 'chatbubble-ellipses-outline'
+                    : 'person-circle-outline';
             return <Ionicons name={icon} size={size} color={color} />;
           },
         })}
       >
         <Tab.Screen name="AdminOps" component={AdminHomeScreen} options={{ title: 'Ops & Ledger' }} />
+        <Tab.Screen name="Explorer" component={AdminExplorerScreen} options={{ title: 'Explorer' }} />
         <Tab.Screen name="AIAssist" component={AIChatScreen} options={{ title: 'AI Chat' }} />
         <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Account' }} />
       </Tab.Navigator>

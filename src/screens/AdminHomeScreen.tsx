@@ -67,6 +67,20 @@ export default function AdminHomeScreen() {
             <Text style={styles.heroMeta}>
               Commission Rate: {settings?.commissionRatePct ?? 15}% ({settings?.currency || 'PKR'})
             </Text>
+            <TouchableOpacity
+              onPress={() => {
+                const nextRate = (settings?.commissionRatePct ?? 15) === 15 ? 12 : 15;
+                adminApi.updateSettings({ commissionRatePct: nextRate }).then(() => {
+                  Alert.alert('Updated', `Global platform commission set to ${nextRate}%.`);
+                  load();
+                }).catch(() => Alert.alert('Error', 'Could not update commission setting.'));
+              }}
+              style={{ marginTop: 10, alignSelf: 'flex-start', backgroundColor: 'rgba(20,184,166,0.25)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
+            >
+              <Text style={{ color: '#CCFBF1', fontSize: 11.5, fontWeight: '700' }}>
+                Toggle Rate (15% ↔ 12%)
+              </Text>
+            </TouchableOpacity>
           </LinearGradient>
 
           {loading ? (

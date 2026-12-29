@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -99,6 +101,27 @@ export default function ProfileScreen() {
                     <Text style={styles.meta}>
                       {new Date(apt.scheduledAt).toLocaleString()} • PKR {apt.consultationFee || 0} • Ref: {apt.bookingReference || '--'}
                     </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                      {apt.meetLink ? (
+                        <TouchableOpacity
+                          onPress={() => Linking.openURL(apt.meetLink)}
+                          style={{ backgroundColor: COLORS.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.primary }}>Join Video Call</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {(apt.status === 'requested' || apt.status === 'confirmed') && (
+                        <TouchableOpacity
+                          onPress={async () => {
+                            await appointmentsApi.update(apt.id, { status: 'cancelled' }).catch(() => {});
+                            load();
+                          }}
+                          style={{ backgroundColor: COLORS.dangerBg, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: COLORS.danger }}>Cancel</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </Card>
                 ))
               )}
