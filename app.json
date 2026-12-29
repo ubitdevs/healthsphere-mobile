@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "HealthSphere",
+    "slug": "healthsphere-mobile",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#042F2E"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "pk.ubit.healthsphere"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0F766E"
+      },
+      "package": "pk.ubit.healthsphere"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "apiUrl": "https://healthsphere-api-production.up.railway.app/api/v1"
+    }
+  }
+}

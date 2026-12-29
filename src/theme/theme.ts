@@ -1,0 +1,41 @@
+export const COLORS = {
+  primary: '#0F766E',
+  primaryDark: '#042F2E',
+  primaryLight: '#CCFBF1',
+  primarySoft: '#F0FDFA',
+  accent: '#14B8A6',
+  bg: '#EDF1F5',
+  surface: '#FFFFFF',
+  surfaceAlt: '#F8FAFC',
+  ink: '#0F172A',
+  inkSecondary: '#475569',
+  muted: '#64748B',
+  border: '#E2E8F0',
+  success: '#15803D',
+  successBg: '#DCFCE7',
+  warning: '#B45309',
+  warningBg: '#FEF3C7',
+  danger: '#BE123C',
+  dangerBg: '#FFE4E6',
+  info: '#1D4ED8',
+  infoBg: '#DBEAFE',
+  purple: '#7E22CE',
+  purpleBg: '#F3E8FF',
+};
+
+export const SHADOW = {
+  card: {
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  elevated: {
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 5,
+  },
+};
