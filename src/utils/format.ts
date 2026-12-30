@@ -82,3 +82,9 @@ export function statusTone(
   }
   return 'teal';
 }
+
+/** Rewrites legacy meet.jit.si / invalid meet.google.com links to open zero-login meet.ffmuc.net rooms */
+export function safeMeetUrl(url?: string | null): string {
+  if (!url) return '';
+  return String(url).replace(/^https?:\/\/(meet\.jit\.si|meet\.google\.com)/i, 'https://meet.ffmuc.net');
+}

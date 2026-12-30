@@ -27,7 +27,7 @@ import {
   SectionListRow,
   StatusPill,
 } from '../components/UI';
-import { formatDateTime, formatEnum, formatPKR, statusTone, stripEmojis } from '../utils/format';
+import { formatDateTime, formatEnum, formatPKR, safeMeetUrl, statusTone, stripEmojis } from '../utils/format';
 
 type ProfileTab = 'appointments' | 'consents' | 'alerts';
 
@@ -181,7 +181,7 @@ export default function ProfileScreen() {
                                   title="Join Video"
                                   icon="videocam"
                                   size="sm"
-                                  onPress={() => Linking.openURL(apt.meetLink)}
+                                  onPress={() => Linking.openURL(safeMeetUrl(apt.meetLink))}
                                   style={{ flex: 1 }}
                                 />
                               ) : null}

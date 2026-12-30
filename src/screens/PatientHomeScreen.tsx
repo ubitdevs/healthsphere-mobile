@@ -27,7 +27,7 @@ import {
   SectionListRow,
   StatusPill,
 } from '../components/UI';
-import { formatDateTime, formatEnum, formatNumber, formatPKR, statusTone } from '../utils/format';
+import { formatDateTime, formatEnum, formatNumber, formatPKR, safeMeetUrl, statusTone } from '../utils/format';
 
 export default function PatientHomeScreen() {
   const { user } = useAuth();
@@ -230,7 +230,7 @@ export default function PatientHomeScreen() {
                         title="Join Video Consultation"
                         icon="videocam"
                         size="md"
-                        onPress={() => Linking.openURL(upcomingApt.meetLink)}
+                        onPress={() => Linking.openURL(safeMeetUrl(upcomingApt.meetLink))}
                         style={{ marginTop: 12 }}
                       />
                     ) : null}
