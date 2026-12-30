@@ -82,8 +82,12 @@ export default function FindDoctorScreen() {
         location: city,
         maxFee: Number(maxFee) || 5000,
       });
-      setDoctors(res.data?.doctors || []);
-      setRecommendedSpecs(res.data?.recommendedSpecialties || []);
+      setDoctors(Array.isArray(res.data?.doctors) ? res.data.doctors : []);
+      const rawSpecs = Array.isArray(res.data?.recommendedSpecialties) ? res.data.recommendedSpecialties : [];
+      const specNames: string[] = rawSpecs
+        .map((sp: any) => (typeof sp === 'string' ? sp : sp?.specialty || sp?.name || ''))
+        .filter((x: string) => Boolean(x));
+      setRecommendedSpecs(specNames);
       setShowFilters(false);
     } catch (err: any) {
       setFeedback({ tone: 'rose', text: err?.response?.data?.message || 'Could not load matched doctors.' });

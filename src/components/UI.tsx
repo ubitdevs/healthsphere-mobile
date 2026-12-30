@@ -163,7 +163,11 @@ export function StatusPill({
     slate: { bg: COLORS.slateBg, fg: COLORS.slate, border: COLORS.slateBorder },
   }[tone];
 
-  const display = raw ? label : formatEnum(label);
+  const display = raw
+    ? typeof label === 'string'
+      ? label
+      : String((label as any)?.specialty || (label as any)?.name || label || '')
+    : formatEnum(label);
 
   return (
     <View style={[styles.pill, { backgroundColor: map.bg, borderColor: map.border }]}>
