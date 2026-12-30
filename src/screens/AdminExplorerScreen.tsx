@@ -22,31 +22,47 @@ import {
   MobileHeader,
   ScreenContainer,
   SearchBar,
+  SectionGroup,
+  SectionListRow,
   SheetHandle,
   StatusPill,
-  SurfaceCard,
+  SubScreenHeader,
 } from '../components/UI';
 import { formatDate, formatEnum, formatPKR, statusTone } from '../utils/format';
 
-const RESOURCES = [
-  ['users', 'Users'],
-  ['clinicians', 'Doctors'],
-  ['facilities', 'Facilities'],
-  ['appointments', 'Visits'],
-  ['contact-messages', 'Inquiries'],
-  ['medical-records', 'Records'],
-  ['lab-results', 'Labs'],
-  ['documents', 'OCR Docs'],
-  ['insights', 'Insights'],
-  ['chat-sessions', 'AI Chats'],
-] as const;
+interface ResourceDef {
+  key: string;
+  label: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  bg: string;
+  fg: string;
+}
+
+const PEOPLE_NETWORK: ResourceDef[] = [
+  { key: 'users', label: 'Users', subtitle: 'Patients, doctors & admins', icon: 'people-outline', bg: COLORS.primarySoft, fg: COLORS.primary },
+  { key: 'clinicians', label: 'Verified Doctors', subtitle: 'Specialists & consultation fees', icon: 'medkit-outline', bg: COLORS.skyBg, fg: COLORS.sky },
+  { key: 'facilities', label: 'Hospitals & Labs', subtitle: 'Partner facilities across Pakistan', icon: 'business-outline', bg: COLORS.indigoBg, fg: COLORS.indigo },
+  { key: 'appointments', label: 'Appointments', subtitle: 'All scheduled & completed visits', icon: 'calendar-outline', bg: COLORS.amberBg, fg: COLORS.amber },
+  { key: 'contact-messages', label: 'Contact Inquiries', subtitle: 'Support & partnership messages', icon: 'mail-outline', bg: COLORS.emeraldBg, fg: COLORS.emerald },
+];
+
+const CLINICAL_AI: ResourceDef[] = [
+  { key: 'medical-records', label: 'Medical Records', subtitle: 'Patient clinical history entries', icon: 'document-text-outline', bg: COLORS.primarySoft, fg: COLORS.primary },
+  { key: 'lab-results', label: 'Lab Results', subtitle: 'Diagnostic biomarkers & flags', icon: 'flask-outline', bg: COLORS.skyBg, fg: COLORS.sky },
+  { key: 'documents', label: 'OCR Documents', subtitle: 'Scanned lab PDFs & prescriptions', icon: 'scan-outline', bg: COLORS.amberBg, fg: COLORS.amber },
+  { key: 'insights', label: 'AI Insights', subtitle: 'Automated patient trend alerts', icon: 'sparkles-outline', bg: COLORS.indigoBg, fg: COLORS.indigo },
+  { key: 'chat-sessions', label: 'AI Chat Sessions', subtitle: 'Bilingual assistant conversations', icon: 'chatbubbles-outline', bg: COLORS.emeraldBg, fg: COLORS.emerald },
+];
+
+const ALL_RESOURCES = [...PEOPLE_NETWORK, ...CLINICAL_AI];
 
 export default function AdminExplorerScreen() {
   const { user: currentUser } = useAuth();
-  const [resKey, setResKey] = useState<string>('users');
+  const [resKey, setResKey] = useState<string | null>(null);
   const [items, setItems] = useState<any[]>([]);
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'emerald' | 'rose'; text: string } | null>(null);
 
@@ -56,35 +72,42 @@ export default function AdminExplorerScreen() {
   const [facType, setFacType] = useState('hospital');
   const [savingFac, setSavingFac] = useState(false);
 
-  const load = useCallback(
-    async (key = resKey) => {
-      setLoading(true);
-      try {
-        const r = await adminApi.resource(key);
-        const list = Array.isArray(r.data) ? r.data : r.data?.data || r.data?.items || [];
-        setItems(list);
-      } catch {
-        setItems([]);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [resKey],
-  );
+  const load = useCallback(async (key: string) => {
+    setLoading(true);
+    try {
+      const r = await adminApi.resource(key);
+      const list = Array.isArray(r.data) ? r.data : r.data?.data || r.data?.items || [];
+      setItems(list);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    setQuery('');
-    load(resKey);
+    if (resKey) {
+      setQuery('');
+      setFeedback(null);
+      load(resKey);
+    }
   }, [resKey, load]);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((it) => JSON.stringify(it).toLowerCase().includes(q));
+    // Sort real records ahead of synthetic E2E test rows
+    const ordered = [...items].sort((a, b) => {
+      const aTest = JSON.stringify(a).toLowerCase().includes('e2e') ? 1 : 0;
+      const bTest = JSON.stringify(b).toLowerCase().includes('e2e') ? 1 : 0;
+      return aTest - bTest;
+    });
+    if (!q) return ordered;
+    return ordered.filter((it) => JSON.stringify(it).toLowerCase().includes(q));
   }, [items, query]);
 
   const toggleUser = async (u: any) => {
+    if (!resKey) return;
     try {
       await adminApi.setUserStatus(u.id, !u.isActive);
       setFeedback({ tone: 'emerald', text: `User ${u.isActive ? 'deactivated' : 'activated'}.` });
@@ -95,6 +118,7 @@ export default function AdminExplorerScreen() {
   };
 
   const toggleFacility = async (f: any) => {
+    if (!resKey) return;
     try {
       await facilitiesApi.setStatus(f.id, !f.isActive);
       setFeedback({ tone: 'emerald', text: `Facility ${f.isActive ? 'disabled' : 'enabled'}.` });
@@ -112,9 +136,8 @@ export default function AdminExplorerScreen() {
       setFacModal(false);
       setFacName('');
       setFacCity('');
-      setResKey('facilities');
       setFeedback({ tone: 'emerald', text: 'New healthcare facility added.' });
-      load('facilities');
+      if (resKey === 'facilities') load('facilities');
     } catch {
       setFeedback({ tone: 'rose', text: 'Could not create facility.' });
     } finally {
@@ -131,9 +154,7 @@ export default function AdminExplorerScreen() {
       );
     }
     if (resKey === 'appointments') {
-      const p = it.patient?.fullName || 'Patient';
-      const d = it.clinician?.fullName || 'Doctor';
-      return `${p} → ${d}`;
+      return `${it.patient?.fullName || 'Patient'} → ${it.clinician?.fullName || 'Doctor'}`;
     }
     return it.fullName || it.name || it.title || it.testName || it.fileName || it.bookingReference || it.email || 'Record';
   };
@@ -152,114 +173,140 @@ export default function AdminExplorerScreen() {
     return it.specialty || it.organization || it.city || it.insightText || it.message || it.reason || it.email || '';
   };
 
+  const activeDef = ALL_RESOURCES.find((r) => r.key === resKey);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} tintColor={COLORS.primary} onRefresh={() => { setRefreshing(true); load(resKey); }} />
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.primary}
+            onRefresh={() => {
+              if (resKey) {
+                setRefreshing(true);
+                load(resKey);
+              }
+            }}
+          />
         }
       >
         <ScreenContainer>
-          <MobileHeader
-            eyebrow="Platform Directory"
-            title="Resource Explorer"
-            right={
-              resKey === 'facilities' ? (
-                <TouchableOpacity onPress={() => setFacModal(true)} style={[styles.addBtn, SHADOW.floating]}>
-                  <Ionicons name="add" size={18} color="#FFFFFF" />
-                  <Text style={styles.addBtnTxt}>Facility</Text>
-                </TouchableOpacity>
-              ) : undefined
-            }
-          />
+          {resKey === null ? (
+            <>
+              <MobileHeader
+                eyebrow="Platform Directory"
+                title="Resource Explorer"
+                subtitle="Browse & govern users, doctors, facilities & clinical data"
+              />
 
-          {/* Compact Wrapped Resource Selector (Zero Mid-Word Clipping!) */}
-          <View style={styles.catGrid}>
-            {RESOURCES.map(([k, lbl]) => {
-              const active = resKey === k;
-              return (
-                <TouchableOpacity
-                  key={k}
-                  onPress={() => setResKey(k)}
-                  style={[styles.pill, active && styles.pillActive]}
-                >
-                  <Text style={[styles.pillTxt, active && styles.pillTxtActive]}>{lbl}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+              <SectionGroup title="People & Network">
+                {PEOPLE_NETWORK.map((r, idx) => (
+                  <SectionListRow
+                    key={r.key}
+                    isFirst={idx === 0}
+                    icon={r.icon}
+                    iconBg={r.bg}
+                    iconColor={r.fg}
+                    title={r.label}
+                    subtitle={r.subtitle}
+                    onPress={() => setResKey(r.key)}
+                  />
+                ))}
+              </SectionGroup>
 
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder={`Search ${RESOURCES.find(([k]) => k === resKey)?.[1] || 'records'}...`}
-          />
-
-          {feedback ? <BannerAlert tone={feedback.tone} message={feedback.text} /> : null}
-
-          {loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
-          ) : filteredItems.length === 0 ? (
-            <SurfaceCard><EmptyView icon="layers-outline" title="No matching records" /></SurfaceCard>
+              <SectionGroup title="Clinical & AI Data">
+                {CLINICAL_AI.map((r, idx) => (
+                  <SectionListRow
+                    key={r.key}
+                    isFirst={idx === 0}
+                    icon={r.icon}
+                    iconBg={r.bg}
+                    iconColor={r.fg}
+                    title={r.label}
+                    subtitle={r.subtitle}
+                    onPress={() => setResKey(r.key)}
+                  />
+                ))}
+              </SectionGroup>
+            </>
           ) : (
-            filteredItems.slice(0, 30).map((it, idx) => {
-              const isSelfAdmin = resKey === 'users' && currentUser?.email && it.email === currentUser.email;
-              const badgeVal = String(it.role || it.status || it.type || (it.isActive === false ? 'inactive' : 'active'));
-              return (
-                <SurfaceCard key={it.id || idx} style={{ padding: 14 }}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.title} numberOfLines={1}>{renderPrimaryTitle(it)}</Text>
-                    <StatusPill
-                      label={badgeVal}
-                      tone={it.isActive === false ? 'rose' : statusTone(badgeVal)}
-                    />
-                  </View>
-                  <Text style={styles.meta} numberOfLines={2}>{renderSubtitle(it)}</Text>
+            <>
+              <SubScreenHeader
+                backLabel="Directory"
+                title={activeDef?.label || 'Records'}
+                subtitle={`${filteredItems.length} records`}
+                onBack={() => setResKey(null)}
+                right={
+                  resKey === 'facilities' ? (
+                    <ActionButton title="+ Facility" size="sm" onPress={() => setFacModal(true)} />
+                  ) : undefined
+                }
+              />
 
-                  {resKey === 'users' && (
-                    isSelfAdmin ? (
-                      <View style={styles.selfTag}>
-                        <Ionicons name="shield-checkmark" size={13} color={COLORS.primary} />
-                        <Text style={styles.selfTagTxt}>Current Active Admin Session</Text>
-                      </View>
-                    ) : (
-                      <ActionButton
-                        title={it.isActive ? 'Deactivate User' : 'Activate User'}
-                        variant={it.isActive ? 'danger' : 'tonal'}
-                        size="sm"
-                        onPress={() => toggleUser(it)}
-                        style={{ marginTop: 10 }}
-                      />
-                    )
-                  )}
+              <SearchBar value={query} onChangeText={setQuery} placeholder={`Search ${activeDef?.label || 'records'}...`} />
 
-                  {resKey === 'facilities' && (
-                    <ActionButton
-                      title={it.isActive ? 'Disable Facility' : 'Enable Facility'}
-                      variant={it.isActive ? 'danger' : 'tonal'}
-                      size="sm"
-                      onPress={() => toggleFacility(it)}
-                      style={{ marginTop: 10 }}
-                    />
-                  )}
+              {feedback ? <BannerAlert tone={feedback.tone} message={feedback.text} /> : null}
 
-                  {resKey === 'contact-messages' && it.status !== 'resolved' && (
-                    <ActionButton
-                      title="Mark Resolved"
-                      size="sm"
-                      onPress={async () => {
-                        await adminApi.updateContactStatus(it.id, 'resolved');
-                        setFeedback({ tone: 'emerald', text: 'Inquiry marked as resolved.' });
-                        load(resKey);
-                      }}
-                      style={{ marginTop: 10 }}
-                    />
+              {loading ? (
+                <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
+              ) : (
+                <View style={[styles.insetCard, SHADOW.soft]}>
+                  {filteredItems.length === 0 ? (
+                    <EmptyView icon="layers-outline" title="No matching records" />
+                  ) : (
+                    filteredItems.slice(0, 30).map((it, idx) => {
+                      const isSelfAdmin = resKey === 'users' && currentUser?.email && it.email === currentUser.email;
+                      const badgeVal = String(it.role || it.status || it.type || (it.isActive === false ? 'inactive' : 'active'));
+                      return (
+                        <View key={it.id || idx} style={[styles.insetRow, idx > 0 && styles.insetBorder]}>
+                          <View style={styles.rowBetween}>
+                            <View style={{ flex: 1, paddingRight: 8 }}>
+                              <Text style={styles.title} numberOfLines={1}>{renderPrimaryTitle(it)}</Text>
+                              <Text style={styles.meta} numberOfLines={2}>{renderSubtitle(it)}</Text>
+                            </View>
+                            <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                              <StatusPill label={badgeVal} tone={it.isActive === false ? 'rose' : statusTone(badgeVal)} />
+                              {resKey === 'users' && (
+                                isSelfAdmin ? (
+                                  <Text style={styles.selfTxt}>Active Session</Text>
+                                ) : (
+                                  <TouchableOpacity onPress={() => toggleUser(it)}>
+                                    <Text style={[styles.inlineAction, { color: it.isActive ? COLORS.rose : COLORS.primary }]}>
+                                      {it.isActive ? 'Deactivate' : 'Activate'}
+                                    </Text>
+                                  </TouchableOpacity>
+                                )
+                              )}
+                              {resKey === 'facilities' && (
+                                <TouchableOpacity onPress={() => toggleFacility(it)}>
+                                  <Text style={[styles.inlineAction, { color: it.isActive ? COLORS.rose : COLORS.primary }]}>
+                                    {it.isActive ? 'Disable' : 'Enable'}
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                              {resKey === 'contact-messages' && it.status !== 'resolved' && (
+                                <TouchableOpacity
+                                  onPress={async () => {
+                                    await adminApi.updateContactStatus(it.id, 'resolved');
+                                    setFeedback({ tone: 'emerald', text: 'Inquiry marked as resolved.' });
+                                    load(resKey);
+                                  }}
+                                >
+                                  <Text style={[styles.inlineAction, { color: COLORS.primary }]}>Resolve</Text>
+                                </TouchableOpacity>
+                              )}
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })
                   )}
-                </SurfaceCard>
-              );
-            })
+                </View>
+              )}
+            </>
           )}
         </ScreenContainer>
       </ScrollView>
@@ -292,45 +339,33 @@ export default function AdminExplorerScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 28 },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
+  scroll: { paddingBottom: 32 },
+  insetCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
   },
-  addBtnTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
-  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 },
+  insetRow: { padding: 14 },
+  insetBorder: { borderTopWidth: 1, borderTopColor: COLORS.divider },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  title: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink },
+  meta: { fontSize: 12, color: COLORS.muted, marginTop: 3 },
+  inlineAction: { fontSize: 12, fontWeight: '700' },
+  selfTxt: { fontSize: 11, fontWeight: '700', color: COLORS.primary },
+  lbl: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary, marginBottom: 8 },
   pill: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   pillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   pillTxt: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary },
   pillTxtActive: { color: '#FFFFFF' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.muted, marginTop: 4 },
-  selfTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    backgroundColor: COLORS.primarySoft,
-    alignSelf: 'flex-start',
-  },
-  selfTagTxt: { fontSize: 11.5, fontWeight: '700', color: COLORS.primary },
-  lbl: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary, marginBottom: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.5)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: COLORS.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20 },
   sheetTitle: { fontSize: 19, fontWeight: '800', color: COLORS.ink, marginBottom: 14 },

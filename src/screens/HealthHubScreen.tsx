@@ -21,18 +21,21 @@ import {
   FilledInput,
   MobileHeader,
   ScreenContainer,
+  SectionGroup,
+  SectionListRow,
   SheetHandle,
   StatusPill,
+  SubScreenHeader,
   SurfaceCard,
 } from '../components/UI';
 import { formatDate, formatEnum, formatNumber, statusTone, stripEmojis } from '../utils/format';
 
-type TabKey = 'labs' | 'vitals' | 'timeline' | 'meds' | 'docs' | 'reports' | 'symptoms';
+type SectionKey = null | 'labs' | 'vitals' | 'timeline' | 'docs' | 'meds' | 'reports' | 'symptoms';
 
 export default function HealthHubScreen() {
   const { user } = useAuth();
   const patientId = user?.patient?.id;
-  const [tab, setTab] = useState<TabKey>('labs');
+  const [section, setSection] = useState<SectionKey>(null);
   const [labFilter, setLabFilter] = useState<'all' | 'flagged'>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,7 +108,7 @@ export default function HealthHubScreen() {
         glucose: Number(glucose) || undefined,
       });
       setVitalModal(false);
-      setTab('vitals');
+      setSection('vitals');
       setFeedback({ tone: 'emerald', text: 'Vital signs saved to your health record.' });
       loadAll();
     } catch {
@@ -129,7 +132,7 @@ export default function HealthHubScreen() {
       });
       setSymModal(false);
       setSymText('');
-      setTab('symptoms');
+      setSection('symptoms');
       setFeedback({ tone: 'emerald', text: 'Symptoms logged for clinical triage.' });
       loadAll();
     } catch {
@@ -171,17 +174,19 @@ export default function HealthHubScreen() {
     }
   };
 
-  const categories: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { key: 'labs', label: `Labs (${labs.length})`, icon: 'flask-outline' },
-    { key: 'vitals', label: `Vitals (${vitals.length})`, icon: 'heart-outline' },
-    { key: 'timeline', label: 'Timeline', icon: 'time-outline' },
-    { key: 'meds', label: 'Meds', icon: 'medkit-outline' },
-    { key: 'docs', label: 'OCR Docs', icon: 'document-outline' },
-    { key: 'reports', label: 'Reports', icon: 'reader-outline' },
-    { key: 'symptoms', label: 'Symptoms', icon: 'pulse-outline' },
-  ];
-
+  const flaggedLabsCount = labs.filter((l) => l.isAbnormal).length;
   const displayedLabs = labFilter === 'flagged' ? labs.filter((l) => l.isAbnormal) : labs;
+  const latestVital = vitals[0];
+
+  const sectionMeta: Record<Exclude<SectionKey, null>, { title: string; subtitle: string }> = {
+    labs: { title: 'Lab Results', subtitle: `${labs.length} total · ${flaggedLabsCount} flagged` },
+    vitals: { title: 'Vital Signs', subtitle: `${vitals.length} recorded readings` },
+    timeline: { title: 'Medical Timeline', subtitle: `${timeline.length} clinical events` },
+    docs: { title: 'OCR Documents', subtitle: `${docs.length} scanned reports` },
+    meds: { title: 'Medications & Safety', subtitle: `${reminders.length} active schedules` },
+    reports: { title: 'AI Clinical Reports', subtitle: `${reports.length} generated summaries` },
+    symptoms: { title: 'Symptom Triage', subtitle: `${symptoms.length} logged entries` },
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -193,44 +198,120 @@ export default function HealthHubScreen() {
         }
       >
         <ScreenContainer>
-          <MobileHeader
-            eyebrow="Health Vault"
-            title="Medical Records"
-            right={
-              <TouchableOpacity
-                onPress={() => (tab === 'symptoms' ? setSymModal(true) : setVitalModal(true))}
-                style={[styles.fabMini, SHADOW.floating]}
-              >
-                <Ionicons name="add" size={20} color="#FFFFFF" />
-                <Text style={styles.fabTxt}>{tab === 'symptoms' ? 'Symptom' : 'Log'}</Text>
-              </TouchableOpacity>
-            }
-          />
+          {section === null ? (
+            <>
+              <MobileHeader
+                eyebrow="Health Vault"
+                title="Medical Records"
+                subtitle="Organized clinical sections for your care"
+                right={
+                  <TouchableOpacity onPress={() => setVitalModal(true)} style={[styles.fabMini, SHADOW.floating]}>
+                    <Ionicons name="add" size={18} color="#FFFFFF" />
+                    <Text style={styles.fabTxt}>Vitals</Text>
+                  </TouchableOpacity>
+                }
+              />
 
-          {/* Compact Wrapped Category Grid (All 7 Sections Accessible Without Blind Clipping!) */}
-          <View style={styles.catGrid}>
-            {categories.map((c) => {
-              const active = tab === c.key;
-              return (
-                <TouchableOpacity
-                  key={c.key}
-                  onPress={() => setTab(c.key)}
-                  style={[styles.pill, active && styles.pillActive]}
-                >
-                  <Ionicons name={c.icon} size={13} color={active ? '#FFFFFF' : COLORS.muted} />
-                  <Text style={[styles.pillTxt, active && styles.pillTxtActive]}>{c.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+              {feedback ? <BannerAlert tone={feedback.tone} message={feedback.text} /> : null}
 
-          {feedback ? <BannerAlert tone={feedback.tone} message={feedback.text} /> : null}
+              {loading ? (
+                <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 48 }} />
+              ) : (
+                <>
+                  <SectionGroup title="Clinical Records">
+                    <SectionListRow
+                      isFirst
+                      icon="flask-outline"
+                      iconBg={COLORS.skyBg}
+                      iconColor={COLORS.sky}
+                      title="Lab Results"
+                      subtitle={flaggedLabsCount > 0 ? `${flaggedLabsCount} markers flagged for review` : 'All biomarkers normal'}
+                      rightText={String(labs.length)}
+                      onPress={() => { setFeedback(null); setSection('labs'); }}
+                    />
+                    <SectionListRow
+                      icon="heart-outline"
+                      iconBg={COLORS.roseBg}
+                      iconColor={COLORS.rose}
+                      title="Vital Signs"
+                      subtitle={latestVital ? `Latest BP ${formatNumber(latestVital.systolic, 0)}/${formatNumber(latestVital.diastolic, 0)} · SpO2 ${formatNumber(latestVital.spo2, 1)}%` : 'Track BP, heart rate & glucose'}
+                      rightText={String(vitals.length)}
+                      onPress={() => { setFeedback(null); setSection('vitals'); }}
+                    />
+                    <SectionListRow
+                      icon="time-outline"
+                      iconBg={COLORS.primarySoft}
+                      iconColor={COLORS.primary}
+                      title="Medical Timeline"
+                      subtitle="Visits, labs, imaging & vaccinations"
+                      rightText={String(timeline.length)}
+                      onPress={() => { setFeedback(null); setSection('timeline'); }}
+                    />
+                    <SectionListRow
+                      icon="document-text-outline"
+                      iconBg={COLORS.amberBg}
+                      iconColor={COLORS.amber}
+                      title="OCR Documents"
+                      subtitle="Scanned lab PDFs & extracted text"
+                      rightText={String(docs.length)}
+                      onPress={() => { setFeedback(null); setSection('docs'); }}
+                    />
+                  </SectionGroup>
 
-          {loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
+                  <SectionGroup title="Care & Safety Tools">
+                    <SectionListRow
+                      isFirst
+                      icon="medkit-outline"
+                      iconBg={COLORS.emeraldBg}
+                      iconColor={COLORS.emerald}
+                      title="Medications & Drug Safety"
+                      subtitle="Reminders & drug interaction screening"
+                      rightText={String(reminders.length)}
+                      onPress={() => { setFeedback(null); setSection('meds'); }}
+                    />
+                    <SectionListRow
+                      icon="reader-outline"
+                      iconBg={COLORS.indigoBg}
+                      iconColor={COLORS.indigo}
+                      title="AI Clinical Reports"
+                      subtitle="Generate doctor-ready health summaries"
+                      rightText={String(reports.length)}
+                      onPress={() => { setFeedback(null); setSection('reports'); }}
+                    />
+                    <SectionListRow
+                      icon="pulse-outline"
+                      iconBg={COLORS.roseBg}
+                      iconColor={COLORS.rose}
+                      title="Symptom Triage Log"
+                      subtitle="Record symptoms with AI severity guidance"
+                      rightText={String(symptoms.length)}
+                      onPress={() => { setFeedback(null); setSection('symptoms'); }}
+                    />
+                  </SectionGroup>
+                </>
+              )}
+            </>
           ) : (
             <>
-              {tab === 'labs' && (
+              <SubScreenHeader
+                backLabel="Medical Records"
+                title={sectionMeta[section].title}
+                subtitle={sectionMeta[section].subtitle}
+                onBack={() => setSection(null)}
+                right={
+                  section === 'vitals' ? (
+                    <ActionButton title="+ Log" size="sm" onPress={() => setVitalModal(true)} />
+                  ) : section === 'symptoms' ? (
+                    <ActionButton title="+ Log" size="sm" onPress={() => setSymModal(true)} />
+                  ) : section === 'reports' ? (
+                    <ActionButton title="Generate" icon="sparkles" size="sm" onPress={handleGenerateReport} loading={genReportBusy} />
+                  ) : undefined
+                }
+              />
+
+              {feedback ? <BannerAlert tone={feedback.tone} message={feedback.text} /> : null}
+
+              {section === 'labs' && (
                 <>
                   <View style={styles.filterRow}>
                     <TouchableOpacity
@@ -246,17 +327,17 @@ export default function HealthHubScreen() {
                       style={[styles.miniFilter, labFilter === 'flagged' && styles.miniFilterActive]}
                     >
                       <Text style={[styles.miniFilterTxt, labFilter === 'flagged' && styles.miniFilterTxtActive]}>
-                        Flagged ({labs.filter((l) => l.isAbnormal).length})
+                        Flagged ({flaggedLabsCount})
                       </Text>
                     </TouchableOpacity>
                   </View>
 
-                  {displayedLabs.length === 0 ? (
-                    <SurfaceCard><EmptyView icon="flask-outline" title="No lab results in this view" /></SurfaceCard>
-                  ) : (
-                    displayedLabs.slice(0, 25).map((l) => (
-                      <SurfaceCard key={l.id} style={{ padding: 14 }}>
-                        <View style={styles.labRow}>
+                  <View style={[styles.insetCard, SHADOW.soft]}>
+                    {displayedLabs.length === 0 ? (
+                      <EmptyView icon="flask-outline" title="No lab results in this view" />
+                    ) : (
+                      displayedLabs.slice(0, 30).map((l, idx) => (
+                        <View key={l.id} style={[styles.insetRow, idx > 0 && styles.insetBorder]}>
                           <View style={{ flex: 1, paddingRight: 10 }}>
                             <Text style={styles.title} numberOfLines={1}>{l.testName}</Text>
                             <Text style={styles.meta}>
@@ -270,108 +351,110 @@ export default function HealthHubScreen() {
                             <StatusPill label={l.isAbnormal ? 'Flagged' : 'Normal'} tone={l.isAbnormal ? 'rose' : 'emerald'} />
                           </View>
                         </View>
-                      </SurfaceCard>
-                    ))
-                  )}
+                      ))
+                    )}
+                  </View>
                 </>
               )}
 
-              {tab === 'vitals' && (
-                <>
-                  <ActionButton title="Log New Vital Signs" icon="add-circle-outline" variant="tonal" size="md" onPress={() => setVitalModal(true)} style={{ marginBottom: 12 }} />
-                  {vitals.length === 0 ? (
-                    <SurfaceCard><EmptyView icon="heart-outline" title="No vitals logged" /></SurfaceCard>
-                  ) : (
-                    vitals.slice(0, 20).map((v) => (
-                      <SurfaceCard key={v.id} style={{ padding: 14 }}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.title}>Vital Reading</Text>
-                          <Text style={styles.dateBadge}>{formatDate(v.recordedAt)}</Text>
-                        </View>
-                        <View style={styles.vitalGrid}>
-                          <View style={styles.vitalBox}>
-                            <Text style={styles.vitalBoxLbl}>BP</Text>
-                            <Text style={styles.vitalBoxVal}>{formatNumber(v.systolic, 0)}/{formatNumber(v.diastolic, 0)}</Text>
-                          </View>
-                          <View style={styles.vitalBox}>
-                            <Text style={styles.vitalBoxLbl}>Heart</Text>
-                            <Text style={styles.vitalBoxVal}>{formatNumber(v.heartRate, 0)} bpm</Text>
-                          </View>
-                          <View style={styles.vitalBox}>
-                            <Text style={styles.vitalBoxLbl}>SpO2</Text>
-                            <Text style={styles.vitalBoxVal}>{formatNumber(v.spo2, 1)}%</Text>
-                          </View>
-                          <View style={styles.vitalBox}>
-                            <Text style={styles.vitalBoxLbl}>Glucose</Text>
-                            <Text style={styles.vitalBoxVal}>{formatNumber(v.glucose, 0)}</Text>
-                          </View>
-                        </View>
-                      </SurfaceCard>
-                    ))
-                  )}
-                </>
-              )}
-
-              {tab === 'timeline' &&
-                (timeline.length === 0 ? (
-                  <SurfaceCard><EmptyView icon="time-outline" title="No timeline events" /></SurfaceCard>
+              {section === 'vitals' && (
+                vitals.length === 0 ? (
+                  <SurfaceCard><EmptyView icon="heart-outline" title="No vitals logged yet" /></SurfaceCard>
                 ) : (
-                  timeline.slice(0, 25).map((ev, i) => (
-                    <SurfaceCard key={ev.id || i} style={{ padding: 14 }}>
+                  vitals.slice(0, 20).map((v) => (
+                    <SurfaceCard key={v.id} style={{ padding: 14 }}>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.title} numberOfLines={1}>
-                          {stripEmojis(ev.title || ev.testName || ev.recordType || 'Clinical Event')}
-                        </Text>
-                        <StatusPill label={ev.recordType || ev.type || 'visit'} tone={statusTone(ev.recordType || ev.type)} />
+                        <Text style={styles.title}>Vital Reading</Text>
+                        <Text style={styles.dateBadge}>{formatDate(v.recordedAt)}</Text>
                       </View>
-                      {ev.content ? <Text style={styles.body} numberOfLines={3}>{stripEmojis(ev.content)}</Text> : null}
-                      <Text style={styles.meta}>{formatDate(ev.recordDate || ev.date || ev.createdAt)}</Text>
+                      <View style={styles.vitalGrid}>
+                        <View style={styles.vitalBox}>
+                          <Text style={styles.vitalBoxLbl}>BP</Text>
+                          <Text style={styles.vitalBoxVal}>{formatNumber(v.systolic, 0)}/{formatNumber(v.diastolic, 0)}</Text>
+                        </View>
+                        <View style={styles.vitalBox}>
+                          <Text style={styles.vitalBoxLbl}>Heart</Text>
+                          <Text style={styles.vitalBoxVal}>{formatNumber(v.heartRate, 0)} bpm</Text>
+                        </View>
+                        <View style={styles.vitalBox}>
+                          <Text style={styles.vitalBoxLbl}>SpO2</Text>
+                          <Text style={styles.vitalBoxVal}>{formatNumber(v.spo2, 1)}%</Text>
+                        </View>
+                        <View style={styles.vitalBox}>
+                          <Text style={styles.vitalBoxLbl}>Glucose</Text>
+                          <Text style={styles.vitalBoxVal}>{formatNumber(v.glucose, 0)}</Text>
+                        </View>
+                      </View>
                     </SurfaceCard>
                   ))
-                ))}
+                )
+              )}
 
-              {tab === 'docs' &&
-                (docs.length === 0 ? (
-                  <SurfaceCard><EmptyView icon="document-outline" title="No OCR documents" subtitle="Uploaded lab PDFs and scans appear here." /></SurfaceCard>
-                ) : (
-                  docs.map((d) => (
-                    <TouchableOpacity
-                      key={d.id}
-                      activeOpacity={0.82}
-                      onPress={() =>
-                        setDetailItem({
-                          title: d.fileName || 'Document',
-                          badge: d.ocrStatus || 'complete',
-                          body: d.extractedText || 'No extracted text available.',
-                          meta: formatDate(d.createdAt),
-                        })
-                      }
-                    >
-                      <SurfaceCard style={{ padding: 14 }}>
-                        <View style={styles.rowBetween}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                            <Ionicons name="document-text-outline" size={18} color={COLORS.primary} />
-                            <Text style={styles.title} numberOfLines={1}>{d.fileName}</Text>
-                          </View>
-                          <StatusPill label={d.ocrStatus || 'complete'} tone={statusTone(d.ocrStatus || 'complete')} />
-                        </View>
-                        {d.extractedText ? <Text style={styles.body} numberOfLines={3}>{stripEmojis(d.extractedText)}</Text> : null}
-                        <Text style={styles.tapHint}>Tap to read full extracted text</Text>
-                      </SurfaceCard>
-                    </TouchableOpacity>
-                  ))
-                ))}
-
-              {tab === 'reports' && (
-                <>
-                  <ActionButton title="Generate AI Clinical Report" icon="sparkles" size="md" onPress={handleGenerateReport} loading={genReportBusy} style={{ marginBottom: 12 }} />
-                  {reports.length === 0 ? (
-                    <SurfaceCard><EmptyView icon="reader-outline" title="No reports yet" /></SurfaceCard>
+              {section === 'timeline' && (
+                <View style={[styles.insetCard, SHADOW.soft]}>
+                  {timeline.length === 0 ? (
+                    <EmptyView icon="time-outline" title="No timeline events" />
                   ) : (
-                    reports.map((rp) => (
-                      <TouchableOpacity
+                    timeline.slice(0, 25).map((ev, i) => (
+                      <View key={ev.id || i} style={[styles.insetBlock, i > 0 && styles.insetBorder]}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.title} numberOfLines={1}>
+                            {stripEmojis(ev.title || ev.testName || ev.recordType || 'Clinical Event')}
+                          </Text>
+                          <StatusPill label={ev.recordType || ev.type || 'visit'} tone={statusTone(ev.recordType || ev.type)} />
+                        </View>
+                        {ev.content ? <Text style={styles.body} numberOfLines={3}>{stripEmojis(ev.content)}</Text> : null}
+                        <Text style={styles.meta}>{formatDate(ev.recordDate || ev.date || ev.createdAt)}</Text>
+                      </View>
+                    ))
+                  )}
+                </View>
+              )}
+
+              {section === 'docs' && (
+                <View style={[styles.insetCard, SHADOW.soft]}>
+                  {docs.length === 0 ? (
+                    <EmptyView icon="document-outline" title="No OCR documents" subtitle="Uploaded lab PDFs and scans appear here." />
+                  ) : (
+                    docs.map((d, idx) => (
+                      <SectionListRow
+                        key={d.id}
+                        isFirst={idx === 0}
+                        icon="document-text-outline"
+                        iconBg={COLORS.amberBg}
+                        iconColor={COLORS.amber}
+                        title={d.fileName || 'Document'}
+                        subtitle={stripEmojis(d.extractedText || 'Tap to view extracted text')}
+                        rightSlot={<StatusPill label={d.ocrStatus || 'complete'} tone={statusTone(d.ocrStatus || 'complete')} />}
+                        onPress={() =>
+                          setDetailItem({
+                            title: d.fileName || 'Document',
+                            badge: d.ocrStatus || 'complete',
+                            body: stripEmojis(d.extractedText || 'No extracted text available.'),
+                            meta: formatDate(d.createdAt),
+                          })
+                        }
+                      />
+                    ))
+                  )}
+                </View>
+              )}
+
+              {section === 'reports' && (
+                <View style={[styles.insetCard, SHADOW.soft]}>
+                  {reports.length === 0 ? (
+                    <EmptyView icon="reader-outline" title="No reports yet" subtitle="Tap Generate above to create an AI summary." />
+                  ) : (
+                    reports.map((rp, idx) => (
+                      <SectionListRow
                         key={rp.id}
-                        activeOpacity={0.82}
+                        isFirst={idx === 0}
+                        icon="sparkles-outline"
+                        iconBg={COLORS.indigoBg}
+                        iconColor={COLORS.indigo}
+                        title={rp.title || 'Clinical Summary'}
+                        subtitle={stripEmojis(rp.summary || '')}
+                        rightSlot={<StatusPill label={rp.reportType || 'summary'} tone="indigo" />}
                         onPress={() =>
                           setDetailItem({
                             title: rp.title || 'Clinical Summary',
@@ -380,22 +463,13 @@ export default function HealthHubScreen() {
                             meta: formatDate(rp.createdAt),
                           })
                         }
-                      >
-                        <SurfaceCard style={{ padding: 14 }}>
-                          <View style={styles.rowBetween}>
-                            <Text style={styles.title} numberOfLines={1}>{rp.title || 'Health Report'}</Text>
-                            <StatusPill label={rp.reportType || 'summary'} tone="indigo" />
-                          </View>
-                          <Text style={styles.body} numberOfLines={3}>{stripEmojis(rp.summary)}</Text>
-                          <Text style={styles.tapHint}>Tap to read full report</Text>
-                        </SurfaceCard>
-                      </TouchableOpacity>
+                      />
                     ))
                   )}
-                </>
+                </View>
               )}
 
-              {tab === 'meds' && (
+              {section === 'meds' && (
                 <>
                   <SurfaceCard>
                     <Text style={styles.title}>Drug Interaction Safety Check</Text>
@@ -403,49 +477,51 @@ export default function HealthHubScreen() {
                     <ActionButton title="Run Safety Check" icon="shield-checkmark-outline" variant="tonal" size="md" onPress={handleCheckInteractions} loading={checkingIx} style={{ marginTop: 12 }} />
                     {interactionResult ? <View style={{ marginTop: 10 }}><BannerAlert message={interactionResult} tone="sky" /></View> : null}
                   </SurfaceCard>
-                  {reminders.length === 0 ? (
-                    <SurfaceCard><EmptyView icon="medkit-outline" title="No medication reminders" /></SurfaceCard>
-                  ) : (
-                    reminders.map((m) => (
-                      <SurfaceCard key={m.id} style={{ padding: 14 }}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.title}>{m.medication}</Text>
-                          <StatusPill label={m.isActive ? 'Active' : 'Paused'} tone={m.isActive ? 'emerald' : 'amber'} />
-                        </View>
-                        <Text style={styles.meta}>
-                          {m.dosage} · {formatEnum(m.frequency)}
-                        </Text>
-                      </SurfaceCard>
-                    ))
-                  )}
+                  <SectionGroup title="Active Schedules">
+                    {reminders.length === 0 ? (
+                      <EmptyView icon="medkit-outline" title="No medication reminders" />
+                    ) : (
+                      reminders.map((m, idx) => (
+                        <SectionListRow
+                          key={m.id}
+                          isFirst={idx === 0}
+                          icon="medkit-outline"
+                          iconBg={COLORS.emeraldBg}
+                          iconColor={COLORS.emerald}
+                          title={m.medication}
+                          subtitle={`${m.dosage} · ${formatEnum(m.frequency)}`}
+                          rightSlot={<StatusPill label={m.isActive ? 'Active' : 'Paused'} tone={m.isActive ? 'emerald' : 'amber'} />}
+                          showChevron={false}
+                        />
+                      ))
+                    )}
+                  </SectionGroup>
                 </>
               )}
 
-              {tab === 'symptoms' && (
-                <>
-                  <ActionButton title="Log Symptoms for AI Triage" icon="add-circle-outline" variant="tonal" size="md" onPress={() => setSymModal(true)} style={{ marginBottom: 12 }} />
+              {section === 'symptoms' && (
+                <View style={[styles.insetCard, SHADOW.soft]}>
                   {symptoms.length === 0 ? (
-                    <SurfaceCard><EmptyView icon="pulse-outline" title="No symptoms logged" /></SurfaceCard>
+                    <EmptyView icon="pulse-outline" title="No symptoms logged" subtitle="Tap + Log above to record symptoms for AI triage." />
                   ) : (
-                    symptoms.map((s) => (
-                      <SurfaceCard key={s.id} style={{ padding: 14 }}>
+                    symptoms.map((s, idx) => (
+                      <View key={s.id} style={[styles.insetBlock, idx > 0 && styles.insetBorder]}>
                         <View style={styles.rowBetween}>
                           <Text style={styles.title}>{(s.symptoms || []).map((x: string) => formatEnum(x)).join(', ')}</Text>
                           <StatusPill label={`Severity ${s.severity}/10`} tone={s.severity >= 7 ? 'rose' : 'amber'} raw />
                         </View>
                         {s.aiTriage ? <Text style={styles.body}>{stripEmojis(s.aiTriage)}</Text> : null}
                         <Text style={styles.meta}>Duration: {s.duration || '--'} · {formatDate(s.createdAt)}</Text>
-                      </SurfaceCard>
+                      </View>
                     ))
                   )}
-                </>
+                </View>
               )}
             </>
           )}
         </ScreenContainer>
       </ScrollView>
 
-      {/* Full Text Reader Modal for OCR Docs & Reports */}
       <Modal visible={!!detailItem} transparent animationType="slide" onRequestClose={() => setDetailItem(null)}>
         <View style={styles.backdrop}>
           <View style={[styles.sheet, { maxHeight: '78%' }]}>
@@ -507,32 +583,17 @@ export default function HealthHubScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 28 },
+  scroll: { paddingBottom: 32 },
   fabMini: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 12,
     backgroundColor: COLORS.primary,
   },
   fabTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
-  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 14 },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  pillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  pillTxt: { fontSize: 12, fontWeight: '700', color: COLORS.inkSecondary },
-  pillTxtActive: { color: '#FFFFFF' },
   filterRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   miniFilter: {
     paddingHorizontal: 12,
@@ -545,14 +606,22 @@ const styles = StyleSheet.create({
   miniFilterActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primary },
   miniFilterTxt: { fontSize: 12, fontWeight: '700', color: COLORS.muted },
   miniFilterTxtActive: { color: COLORS.primary },
+  insetCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  insetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14 },
+  insetBlock: { padding: 14 },
+  insetBorder: { borderTopWidth: 1, borderTopColor: COLORS.divider },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  labRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink, flexShrink: 1 },
-  labVal: { fontSize: 17, fontWeight: '800', color: COLORS.primary, fontVariant: ['tabular-nums'] },
+  labVal: { fontSize: 16.5, fontWeight: '800', color: COLORS.primary, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 11.5, fontWeight: '600', color: COLORS.muted },
   body: { fontSize: 13, color: COLORS.inkSecondary, lineHeight: 19, marginTop: 6 },
   meta: { fontSize: 11.5, color: COLORS.muted, marginTop: 4, fontWeight: '500' },
-  tapHint: { fontSize: 11.5, color: COLORS.primary, fontWeight: '700', marginTop: 8 },
   dateBadge: { fontSize: 11.5, fontWeight: '700', color: COLORS.muted },
   vitalGrid: { flexDirection: 'row', gap: 6, marginTop: 10 },
   vitalBox: {

@@ -473,6 +473,117 @@ export function EmptyView({
   );
 }
 
+/** Apple Health / iOS Settings-style grouped section container with subtle uppercase label */
+export function SectionGroup({
+  title,
+  action,
+  onAction,
+  children,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.groupWrap}>
+      <View style={styles.groupHead}>
+        <Text style={styles.groupLabel}>{title}</Text>
+        {action && onAction ? (
+          <TouchableOpacity onPress={onAction} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={styles.secAction}>{action}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <View style={[styles.groupCard, SHADOW.soft]}>{children}</View>
+    </View>
+  );
+}
+
+/** Clean inset list row with colored icon badge, title, subtitle, right value/pill, and chevron */
+export function SectionListRow({
+  icon,
+  iconBg = COLORS.primarySoft,
+  iconColor = COLORS.primary,
+  title,
+  subtitle,
+  rightText,
+  rightSlot,
+  onPress,
+  isFirst = false,
+  showChevron = true,
+}: {
+  icon?: keyof typeof Ionicons.glyphMap;
+  iconBg?: string;
+  iconColor?: string;
+  title: string;
+  subtitle?: string;
+  rightText?: string;
+  rightSlot?: React.ReactNode;
+  onPress?: () => void;
+  isFirst?: boolean;
+  showChevron?: boolean;
+}) {
+  const inner = (
+    <View style={[styles.listRow, !isFirst && styles.listRowBorder]}>
+      {icon ? (
+        <View style={[styles.listIcon, { backgroundColor: iconBg }]}>
+          <Ionicons name={icon} size={18} color={iconColor} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
+        <Text style={styles.listTitle} numberOfLines={1}>{title}</Text>
+        {subtitle ? <Text style={styles.listSub} numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      {rightText ? <Text style={styles.listRightTxt}>{rightText}</Text> : null}
+      {rightSlot}
+      {onPress && showChevron ? (
+        <Ionicons name="chevron-forward" size={17} color={COLORS.placeholder} style={{ marginLeft: 4 }} />
+      ) : null}
+    </View>
+  );
+
+  if (onPress) {
+    return (
+      <TouchableOpacity activeOpacity={0.72} onPress={onPress}>
+        {inner}
+      </TouchableOpacity>
+    );
+  }
+  return inner;
+}
+
+/** Clean drill-down sub-screen navigation bar with Back button */
+export function SubScreenHeader({
+  title,
+  subtitle,
+  backLabel = 'Back',
+  onBack,
+  right,
+}: {
+  title: string;
+  subtitle?: string;
+  backLabel?: string;
+  onBack: () => void;
+  right?: React.ReactNode;
+}) {
+  return (
+    <View style={styles.subHeadWrap}>
+      <TouchableOpacity onPress={onBack} style={styles.subBackBtn} activeOpacity={0.7}>
+        <Ionicons name="chevron-back" size={20} color={COLORS.primary} />
+        <Text style={styles.subBackTxt}>{backLabel}</Text>
+      </TouchableOpacity>
+      <View style={styles.subTitleRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={styles.headerSub} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+        {right ? <View style={{ marginLeft: 10 }}>{right}</View> : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   surfaceCard: {
     backgroundColor: COLORS.surface,
@@ -656,4 +767,51 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink },
   emptySub: { fontSize: 12.5, color: COLORS.muted, textAlign: 'center', marginTop: 4, lineHeight: 18 },
+  groupWrap: { marginTop: 14, marginBottom: 4 },
+  groupHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    marginBottom: 8,
+  },
+  groupLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: COLORS.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  groupCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+  },
+  listRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.divider,
+  },
+  listIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listTitle: { fontSize: 14.5, fontWeight: '700', color: COLORS.ink },
+  listSub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  listRightTxt: { fontSize: 13, fontWeight: '700', color: COLORS.muted },
+  subHeadWrap: { paddingTop: 6, paddingBottom: 12 },
+  subBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -4, marginBottom: 6, alignSelf: 'flex-start' },
+  subBackTxt: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  subTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

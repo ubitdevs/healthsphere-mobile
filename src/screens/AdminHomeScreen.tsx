@@ -9,18 +9,16 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { adminApi } from '../api/endpoints';
-import { COLORS, SHADOW } from '../theme/theme';
+import { COLORS } from '../theme/theme';
 import {
   ActionButton,
   BannerAlert,
   EmptyView,
   GradientHero,
   ScreenContainer,
-  SectionTitle,
+  SectionGroup,
   StatusPill,
-  SurfaceCard,
 } from '../components/UI';
 import { formatDate, formatPKR, statusTone } from '../utils/format';
 
@@ -100,8 +98,8 @@ export default function AdminHomeScreen() {
         }
       >
         <ScreenContainer>
-          {/* Signature Admin Governance Hero */}
-          <GradientHero style={{ marginTop: 12 }}>
+          {/* Compact Governance Hero */}
+          <GradientHero style={{ marginTop: 12, marginBottom: 4 }}>
             <Text style={styles.heroEyebrow}>ADMIN GOVERNANCE</Text>
             <Text style={styles.heroTitle}>Network Operations</Text>
             <View style={styles.rateBox}>
@@ -118,97 +116,90 @@ export default function AdminHomeScreen() {
             </View>
           </GradientHero>
 
-          {feedback ? <BannerAlert tone={feedback.tone} message={feedback.text} /> : null}
+          {feedback ? <View style={{ marginTop: 10 }}><BannerAlert tone={feedback.tone} message={feedback.text} /></View> : null}
 
           {loading ? (
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 32 }} />
           ) : (
             <>
-              <View style={styles.grid}>
-                <View style={[styles.statCard, SHADOW.soft]}>
-                  <View style={[styles.statIcon, { backgroundColor: COLORS.primarySoft }]}>
-                    <Ionicons name="people" size={17} color={COLORS.primary} />
+              {/* Clean Unified 2x2 Snapshot Card */}
+              <SectionGroup title="Platform Snapshot">
+                <View style={styles.kpiRow}>
+                  <View style={[styles.kpiCell, styles.kpiRightBorder]}>
+                    <Text style={styles.kpiVal}>{counts.users}</Text>
+                    <Text style={styles.kpiLbl}>Total Users</Text>
                   </View>
-                  <Text style={styles.statVal}>{counts.users}</Text>
-                  <Text style={styles.statLbl}>Total Users</Text>
-                </View>
-                <View style={[styles.statCard, SHADOW.soft]}>
-                  <View style={[styles.statIcon, { backgroundColor: COLORS.skyBg }]}>
-                    <Ionicons name="medkit" size={17} color={COLORS.sky} />
+                  <View style={styles.kpiCell}>
+                    <Text style={styles.kpiVal}>{counts.doctors}</Text>
+                    <Text style={styles.kpiLbl}>Verified Doctors</Text>
                   </View>
-                  <Text style={styles.statVal}>{counts.doctors}</Text>
-                  <Text style={styles.statLbl}>Verified Doctors</Text>
                 </View>
-                <View style={[styles.statCard, SHADOW.soft]}>
-                  <View style={[styles.statIcon, { backgroundColor: COLORS.indigoBg }]}>
-                    <Ionicons name="business" size={17} color={COLORS.indigo} />
+                <View style={[styles.kpiRow, styles.kpiTopBorder]}>
+                  <View style={[styles.kpiCell, styles.kpiRightBorder]}>
+                    <Text style={styles.kpiVal}>{counts.facilities}</Text>
+                    <Text style={styles.kpiLbl}>Hospitals &amp; Labs</Text>
                   </View>
-                  <Text style={styles.statVal}>{counts.facilities}</Text>
-                  <Text style={styles.statLbl}>Hospitals &amp; Labs</Text>
-                </View>
-                <View style={[styles.statCard, SHADOW.soft]}>
-                  <View style={[styles.statIcon, { backgroundColor: COLORS.amberBg }]}>
-                    <Ionicons name="receipt" size={17} color={COLORS.amber} />
+                  <View style={styles.kpiCell}>
+                    <Text style={[styles.kpiVal, { color: COLORS.primary }]}>{commissions.length}</Text>
+                    <Text style={styles.kpiLbl}>Ledgers</Text>
                   </View>
-                  <Text style={[styles.statVal, { color: COLORS.primary }]}>{commissions.length}</Text>
-                  <Text style={styles.statLbl}>Commission Ledgers</Text>
                 </View>
-              </View>
+              </SectionGroup>
 
-              <SectionTitle title={`Commission Ledgers (${filteredLedgers.length})`} />
-              <View style={styles.filterRow}>
-                {(['all', 'earned', 'settled', 'voided'] as const).map((st) => {
-                  const active = statusFilter === st;
-                  return (
-                    <TouchableOpacity
-                      key={st}
-                      onPress={() => setStatusFilter(st)}
-                      style={[styles.filterPill, active && styles.filterPillActive]}
-                    >
-                      <Text style={[styles.filterTxt, active && styles.filterTxtActive]}>
-                        {st.charAt(0).toUpperCase() + st.slice(1)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {filteredLedgers.length === 0 ? (
-                <SurfaceCard><EmptyView icon="receipt-outline" title="No ledgers match this filter" /></SurfaceCard>
-              ) : (
-                filteredLedgers.slice(0, 15).map((l) => (
-                  <SurfaceCard key={l.id} style={{ padding: 14 }}>
-                    <View style={styles.rowBetween}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.title} numberOfLines={1}>{l.clinician?.fullName || 'Clinician Payout'}</Text>
-                        <Text style={styles.meta}>{formatDate(l.createdAt)}</Text>
-                      </View>
-                      <StatusPill label={l.status} tone={statusTone(l.status)} />
-                    </View>
-
-                    <View style={styles.finGrid}>
-                      <View style={styles.finCell}>
-                        <Text style={styles.finLbl}>Gross</Text>
-                        <Text style={styles.finVal} numberOfLines={1}>{formatPKR(l.grossAmount)}</Text>
-                      </View>
-                      <View style={styles.finCell}>
-                        <Text style={styles.finLbl}>Fee ({l.commissionRate || rate}%)</Text>
-                        <Text style={styles.finVal} numberOfLines={1}>{formatPKR(l.commissionAmount)}</Text>
-                      </View>
-                      <View style={styles.finCell}>
-                        <Text style={styles.finLbl}>Payout</Text>
-                        <Text style={[styles.finVal, { color: COLORS.primary }]} numberOfLines={1}>
-                          {formatPKR(l.clinicianPayout)}
+              {/* Commission Ledgers Section */}
+              <SectionGroup title={`Commission Ledgers (${filteredLedgers.length})`}>
+                <View style={styles.filterBar}>
+                  {(['all', 'earned', 'settled', 'voided'] as const).map((st) => {
+                    const active = statusFilter === st;
+                    return (
+                      <TouchableOpacity
+                        key={st}
+                        onPress={() => setStatusFilter(st)}
+                        style={[styles.filterPill, active && styles.filterPillActive]}
+                      >
+                        <Text style={[styles.filterTxt, active && styles.filterTxtActive]}>
+                          {st.charAt(0).toUpperCase() + st.slice(1)}
                         </Text>
-                      </View>
-                    </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
-                    {l.status === 'earned' && (
-                      <ActionButton title="Mark Payout Settled" icon="checkmark-circle-outline" size="sm" onPress={() => settle(l.id)} style={{ marginTop: 10 }} />
-                    )}
-                  </SurfaceCard>
-                ))
-              )}
+                {filteredLedgers.length === 0 ? (
+                  <EmptyView icon="receipt-outline" title="No ledgers match this filter" />
+                ) : (
+                  filteredLedgers.slice(0, 15).map((l) => (
+                    <View key={l.id} style={styles.ledgerRow}>
+                      <View style={styles.rowBetween}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.title} numberOfLines={1}>{l.clinician?.fullName || 'Clinician Payout'}</Text>
+                          <Text style={styles.meta}>{formatDate(l.createdAt)}</Text>
+                        </View>
+                        <StatusPill label={l.status} tone={statusTone(l.status)} />
+                      </View>
+                      <View style={styles.finGrid}>
+                        <View style={styles.finCell}>
+                          <Text style={styles.finLbl}>Gross</Text>
+                          <Text style={styles.finVal} numberOfLines={1}>{formatPKR(l.grossAmount)}</Text>
+                        </View>
+                        <View style={styles.finCell}>
+                          <Text style={styles.finLbl}>Fee ({l.commissionRate || rate}%)</Text>
+                          <Text style={styles.finVal} numberOfLines={1}>{formatPKR(l.commissionAmount)}</Text>
+                        </View>
+                        <View style={styles.finCell}>
+                          <Text style={styles.finLbl}>Payout</Text>
+                          <Text style={[styles.finVal, { color: COLORS.primary }]} numberOfLines={1}>
+                            {formatPKR(l.clinicianPayout)}
+                          </Text>
+                        </View>
+                      </View>
+                      {l.status === 'earned' && (
+                        <ActionButton title="Mark Payout Settled" icon="checkmark-circle-outline" size="sm" onPress={() => settle(l.id)} style={{ marginTop: 10 }} />
+                      )}
+                    </View>
+                  ))
+                )}
+              </SectionGroup>
             </>
           )}
         </ScreenContainer>
@@ -219,9 +210,9 @@ export default function AdminHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 28 },
+  scroll: { paddingBottom: 32 },
   heroEyebrow: { fontSize: 10.5, fontWeight: '800', color: '#5EEAD4', letterSpacing: 1 },
-  heroTitle: { fontSize: 23, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.4, marginTop: 2 },
+  heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.4, marginTop: 2 },
   rateBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,31 +224,32 @@ const styles = StyleSheet.create({
   },
   rateLbl: { fontSize: 11, color: 'rgba(255,255,255,0.78)', fontWeight: '600' },
   rateVal: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  statCard: {
-    width: '48.2%',
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    marginBottom: 11,
+  kpiRow: { flexDirection: 'row' },
+  kpiTopBorder: { borderTopWidth: 1, borderTopColor: COLORS.divider },
+  kpiRightBorder: { borderRightWidth: 1, borderRightColor: COLORS.divider },
+  kpiCell: { flex: 1, paddingVertical: 16, paddingHorizontal: 16 },
+  kpiVal: { fontSize: 24, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.5 },
+  kpiLbl: { fontSize: 12, fontWeight: '600', color: COLORS.muted, marginTop: 2 },
+  filterBar: {
+    flexDirection: 'row',
+    gap: 7,
+    padding: 12,
+    backgroundColor: COLORS.surfaceSubtle,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.divider,
   },
-  statIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  statLbl: { fontSize: 12, fontWeight: '600', color: COLORS.muted, marginTop: 2 },
-  statVal: { fontSize: 22, fontWeight: '800', color: COLORS.ink, marginTop: 8 },
-  filterRow: { flexDirection: 'row', gap: 7, marginBottom: 12 },
   filterPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   filterPillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  filterTxt: { fontSize: 12, fontWeight: '700', color: COLORS.muted },
+  filterTxt: { fontSize: 11.5, fontWeight: '700', color: COLORS.muted },
   filterTxtActive: { color: '#FFFFFF' },
+  ledgerRow: { padding: 14, borderTopWidth: 1, borderTopColor: COLORS.divider },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   title: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink },
   meta: { fontSize: 11.5, color: COLORS.muted, marginTop: 2 },
@@ -266,7 +258,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 10,
     backgroundColor: COLORS.surfaceSubtle,
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: 9,

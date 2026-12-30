@@ -15,7 +15,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { appointmentsApi, patientsApi } from '../api/endpoints';
 import { COLORS, SHADOW } from '../theme/theme';
-import { useResponsive } from '../theme/responsive';
 import {
   ActionButton,
   AvatarCircle,
@@ -24,21 +23,19 @@ import {
   GradientHero,
   ProgressBar,
   ScreenContainer,
-  SectionTitle,
+  SectionGroup,
+  SectionListRow,
   StatusPill,
-  SurfaceCard,
 } from '../components/UI';
 import { formatDateTime, formatEnum, formatNumber, formatPKR, statusTone } from '../utils/format';
 
 export default function PatientHomeScreen() {
   const { user } = useAuth();
   const navigation = useNavigation<any>();
-  const { kpiColumns } = useResponsive();
   const patientId = user?.patient?.id;
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [timelineCount, setTimelineCount] = useState(0);
   const [labs, setLabs] = useState<any[]>([]);
   const [vitals, setVitals] = useState<any[]>([]);
   const [insights, setInsights] = useState<any[]>([]);
@@ -47,14 +44,12 @@ export default function PatientHomeScreen() {
   const loadData = useCallback(async () => {
     if (!patientId) return;
     try {
-      const [tlRes, labRes, vitRes, insRes, aptRes] = await Promise.all([
-        patientsApi.timeline(patientId).catch(() => ({ data: [] })),
+      const [labRes, vitRes, insRes, aptRes] = await Promise.all([
         patientsApi.labs(patientId).catch(() => ({ data: [] })),
         patientsApi.vitals(patientId).catch(() => ({ data: [] })),
         patientsApi.insights(patientId).catch(() => ({ data: [] })),
         appointmentsApi.list().catch(() => ({ data: [] })),
       ]);
-      setTimelineCount((Array.isArray(tlRes.data) ? tlRes.data : tlRes.data?.data || tlRes.data?.events || []).length);
       setLabs(Array.isArray(labRes.data) ? labRes.data : labRes.data?.data || []);
       setVitals(Array.isArray(vitRes.data) ? vitRes.data : vitRes.data?.data || []);
       setInsights(Array.isArray(insRes.data) ? insRes.data : insRes.data?.data || []);
@@ -80,16 +75,9 @@ export default function PatientHomeScreen() {
 
   const quickActions = [
     { label: 'Doctors', icon: 'search' as const, tab: 'FindDoctor', bg: COLORS.primarySoft, fg: COLORS.primary },
-    { label: 'Vitals', icon: 'heart' as const, tab: 'Health', bg: COLORS.roseBg, fg: COLORS.rose },
+    { label: 'Records', icon: 'heart' as const, tab: 'Health', bg: COLORS.roseBg, fg: COLORS.rose },
     { label: 'Ask AI', icon: 'sparkles' as const, tab: 'AIChat', bg: COLORS.indigoBg, fg: COLORS.indigo },
-    { label: 'Consents', icon: 'shield-checkmark' as const, tab: 'Profile', bg: COLORS.skyBg, fg: COLORS.sky },
-  ];
-
-  const bentoStats = [
-    { label: 'Records', value: String(timelineCount), sub: 'Timeline', icon: 'document-text' as const, bg: COLORS.primarySoft, fg: COLORS.primary, tab: 'Health' },
-    { label: 'Lab Tests', value: String(labs.length), sub: abnormalLabs ? `${abnormalLabs} to review` : 'All normal', icon: 'flask' as const, bg: COLORS.skyBg, fg: COLORS.sky, tab: 'Health' },
-    { label: 'AI Insights', value: String(insights.length), sub: 'Active', icon: 'sparkles' as const, bg: COLORS.indigoBg, fg: COLORS.indigo, tab: 'AIChat' },
-    { label: 'Visits', value: String(appointments.length), sub: 'Booked', icon: 'calendar' as const, bg: COLORS.amberBg, fg: COLORS.amber, tab: 'Profile' },
+    { label: 'Profile', icon: 'shield-checkmark' as const, tab: 'Profile', bg: COLORS.skyBg, fg: COLORS.sky },
   ];
 
   return (
@@ -109,10 +97,10 @@ export default function PatientHomeScreen() {
         }
       >
         <ScreenContainer>
-          {/* Clean Top Bar */}
+          {/* Minimal Top Bar */}
           <View style={styles.topHeader}>
             <TouchableOpacity onPress={() => navigation.navigate('Profile')} style={styles.greetRow} activeOpacity={0.8}>
-              <AvatarCircle name={user?.patient?.fullName || 'Patient'} size={44} tone="teal" />
+              <AvatarCircle name={user?.patient?.fullName || 'Patient'} size={42} tone="teal" />
               <View style={{ marginLeft: 11, flex: 1 }}>
                 <Text style={styles.greetSmall}>Welcome back</Text>
                 <Text style={styles.greetName} numberOfLines={1}>{firstName}</Text>
@@ -132,8 +120,8 @@ export default function PatientHomeScreen() {
             <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 48 }} />
           ) : (
             <>
-              {/* Signature Deep Emerald-Teal Health Readiness Hero */}
-              <GradientHero>
+              {/* Section 1: Unified Health Readiness & Vitals Hero */}
+              <GradientHero style={{ marginBottom: 14 }}>
                 <View style={styles.rowBetween}>
                   <View>
                     <Text style={styles.heroEyebrow}>HEALTH READINESS</Text>
@@ -149,22 +137,45 @@ export default function PatientHomeScreen() {
                     </Text>
                   </View>
                 </View>
-                <View style={{ marginTop: 12 }}>
+
+                <View style={{ marginTop: 10 }}>
                   <ProgressBar
                     progress={healthScore / 100}
                     color="#5EEAD4"
                     trackColor="rgba(255,255,255,0.2)"
-                    height={7}
+                    height={6}
                   />
                 </View>
-                <Text style={styles.heroFoot}>
-                  {abnormalLabs > 0
-                    ? `${abnormalLabs} of ${labs.length} lab markers flagged for clinician follow-up`
-                    : `${labs.length} lab markers tracked · All within expected range`}
-                </Text>
+
+                {latestVital ? (
+                  <View style={styles.heroVitals}>
+                    <View style={styles.hvCell}>
+                      <Text style={styles.hvLbl}>Blood Pressure</Text>
+                      <Text style={styles.hvVal}>
+                        {formatNumber(latestVital.systolic, 0)}/{formatNumber(latestVital.diastolic, 0)}
+                      </Text>
+                    </View>
+                    <View style={styles.hvDiv} />
+                    <View style={styles.hvCell}>
+                      <Text style={styles.hvLbl}>Heart Rate</Text>
+                      <Text style={styles.hvVal}>{formatNumber(latestVital.heartRate, 0)} bpm</Text>
+                    </View>
+                    <View style={styles.hvDiv} />
+                    <View style={styles.hvCell}>
+                      <Text style={styles.hvLbl}>SpO2</Text>
+                      <Text style={styles.hvVal}>{formatNumber(latestVital.spo2, 1)}%</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={styles.heroFoot}>
+                    {abnormalLabs > 0
+                      ? `${abnormalLabs} of ${labs.length} lab markers flagged for review`
+                      : `${labs.length} lab markers tracked`}
+                  </Text>
+                )}
               </GradientHero>
 
-              {/* 4-Column Quick Action Grid (Zero Horizontal Clipping!) */}
+              {/* Section 2: Quick Actions */}
               <View style={styles.quickGrid}>
                 {quickActions.map((a) => (
                   <TouchableOpacity
@@ -174,144 +185,120 @@ export default function PatientHomeScreen() {
                     style={[styles.quickTile, SHADOW.soft]}
                   >
                     <View style={[styles.quickIcon, { backgroundColor: a.bg }]}>
-                      <Ionicons name={a.icon} size={19} color={a.fg} />
+                      <Ionicons name={a.icon} size={18} color={a.fg} />
                     </View>
                     <Text style={styles.quickLbl} numberOfLines={1}>{a.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              {/* High-Contrast Clinical Allergy Alert */}
               {user?.patient?.allergies && user.patient.allergies.length > 0 && (
                 <BannerAlert
                   tone="rose"
-                  title="Clinical Allergy Alert"
-                  message={`Recorded allergies: ${user.patient.allergies.join(', ')}`}
+                  title="Allergies on File"
+                  message={user.patient.allergies.join(', ')}
                 />
               )}
 
-              {/* Latest Vitals Strip (Cleanly Rounded Numbers!) */}
-              <SectionTitle title="Latest Vitals" action="Log new" onAction={() => navigation.navigate('Health')} />
-              {latestVital ? (
-                <SurfaceCard>
-                  <View style={styles.vitalsRow}>
-                    <View style={styles.vitalCell}>
-                      <View style={[styles.vitalDot, { backgroundColor: COLORS.roseBg }]}>
-                        <Ionicons name="heart" size={14} color={COLORS.rose} />
-                      </View>
-                      <Text style={styles.vitalVal} numberOfLines={1}>
-                        {formatNumber(latestVital.systolic, 0)}/{formatNumber(latestVital.diastolic, 0)}
-                      </Text>
-                      <Text style={styles.vitalLbl}>BP mmHg</Text>
-                    </View>
-                    <View style={styles.vitalDiv} />
-                    <View style={styles.vitalCell}>
-                      <View style={[styles.vitalDot, { backgroundColor: COLORS.primarySoft }]}>
-                        <Ionicons name="pulse" size={14} color={COLORS.primary} />
-                      </View>
-                      <Text style={styles.vitalVal} numberOfLines={1}>
-                        {formatNumber(latestVital.heartRate, 0)}
-                      </Text>
-                      <Text style={styles.vitalLbl}>Heart bpm</Text>
-                    </View>
-                    <View style={styles.vitalDiv} />
-                    <View style={styles.vitalCell}>
-                      <View style={[styles.vitalDot, { backgroundColor: COLORS.skyBg }]}>
-                        <Ionicons name="water" size={14} color={COLORS.sky} />
-                      </View>
-                      <Text style={styles.vitalVal} numberOfLines={1}>
-                        {formatNumber(latestVital.spo2, 1)}%
-                      </Text>
-                      <Text style={styles.vitalLbl}>SpO2</Text>
-                    </View>
-                  </View>
-                </SurfaceCard>
-              ) : (
-                <SurfaceCard>
-                  <EmptyView icon="heart-outline" title="No vitals recorded" subtitle="Tap Log new to track blood pressure, heart rate, or glucose." />
-                </SurfaceCard>
-              )}
-
-              {/* 2x2 Bento Summary Grid */}
-              <View style={styles.bentoGrid}>
-                {bentoStats.map((s) => (
-                  <TouchableOpacity
-                    key={s.label}
-                    activeOpacity={0.82}
-                    onPress={() => navigation.navigate(s.tab)}
-                    style={[styles.bentoCard, SHADOW.soft, { width: kpiColumns === 4 ? '23.5%' : '48.2%' }]}
-                  >
+              {/* Section 3: Next Consultation */}
+              <SectionGroup
+                title="Next Consultation"
+                action="Find Doctor"
+                onAction={() => navigation.navigate('FindDoctor')}
+              >
+                {upcomingApt ? (
+                  <View style={{ padding: 15 }}>
                     <View style={styles.rowBetween}>
-                      <View style={[styles.bentoIcon, { backgroundColor: s.bg }]}>
-                        <Ionicons name={s.icon} size={17} color={s.fg} />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
+                        <AvatarCircle name={upcomingApt.clinician?.fullName || 'Doctor'} size={42} tone="sky" />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.docTitle} numberOfLines={1}>{upcomingApt.clinician?.fullName || 'Specialist'}</Text>
+                          <Text style={styles.docSub} numberOfLines={1}>
+                            {upcomingApt.clinician?.specialty} · {upcomingApt.clinician?.facilityName}
+                          </Text>
+                        </View>
                       </View>
-                      <Text style={styles.bentoSub} numberOfLines={1}>{s.sub}</Text>
+                      <StatusPill label={upcomingApt.status} tone={statusTone(upcomingApt.status)} />
                     </View>
-                    <Text style={styles.bentoVal}>{s.value}</Text>
-                    <Text style={styles.bentoLbl}>{s.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Next Consultation */}
-              <SectionTitle title="Next Consultation" action="Find Doctor" onAction={() => navigation.navigate('FindDoctor')} />
-              {upcomingApt ? (
-                <SurfaceCard>
-                  <View style={styles.rowBetween}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
-                      <AvatarCircle name={upcomingApt.clinician?.fullName || 'Doctor'} size={44} tone="sky" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.docTitle} numberOfLines={1}>{upcomingApt.clinician?.fullName || 'Specialist'}</Text>
-                        <Text style={styles.docSub} numberOfLines={1}>
-                          {upcomingApt.clinician?.specialty} · {upcomingApt.clinician?.facilityName}
-                        </Text>
-                      </View>
+                    <View style={styles.aptMetaRow}>
+                      <Ionicons name="calendar-outline" size={14} color={COLORS.muted} />
+                      <Text style={styles.aptTime}>{formatDateTime(upcomingApt.scheduledAt)}</Text>
+                      <Text style={styles.aptFee}>{formatPKR(upcomingApt.consultationFee)}</Text>
                     </View>
-                    <StatusPill label={upcomingApt.status} tone={statusTone(upcomingApt.status)} />
-                  </View>
-                  <View style={styles.aptMetaRow}>
-                    <Ionicons name="calendar-outline" size={14} color={COLORS.muted} />
-                    <Text style={styles.aptTime}>{formatDateTime(upcomingApt.scheduledAt)}</Text>
-                    <Text style={styles.aptFee}>{formatPKR(upcomingApt.consultationFee)}</Text>
-                  </View>
-                  {upcomingApt.status === 'confirmed' && upcomingApt.meetLink ? (
-                    <ActionButton
-                      title="Join Video Consultation"
-                      icon="videocam"
-                      size="md"
-                      onPress={() => Linking.openURL(upcomingApt.meetLink)}
-                      style={{ marginTop: 12 }}
-                    />
-                  ) : null}
-                </SurfaceCard>
-              ) : (
-                <SurfaceCard>
-                  <EmptyView icon="calendar-outline" title="No upcoming visits" subtitle="Match with verified Pakistani specialists in seconds." />
-                </SurfaceCard>
-              )}
-
-              {/* AI Insights */}
-              <SectionTitle title="Clinical Insights" action="Ask AI" onAction={() => navigation.navigate('AIChat')} />
-              {insights.length === 0 ? (
-                <SurfaceCard>
-                  <EmptyView icon="sparkles-outline" title="No insights yet" subtitle="Add lab results to generate personalized health trends." />
-                </SurfaceCard>
-              ) : (
-                insights.slice(0, 3).map((ins) => (
-                  <SurfaceCard key={ins.id}>
-                    <View style={styles.rowBetween}>
-                      <StatusPill
-                        label={ins.category || 'Insight'}
-                        tone={ins.severity === 'high' ? 'rose' : ins.severity === 'moderate' ? 'amber' : 'teal'}
+                    {upcomingApt.status === 'confirmed' && upcomingApt.meetLink ? (
+                      <ActionButton
+                        title="Join Video Consultation"
+                        icon="videocam"
+                        size="md"
+                        onPress={() => Linking.openURL(upcomingApt.meetLink)}
+                        style={{ marginTop: 12 }}
                       />
-                      <Text style={styles.trendTxt}>
-                        Trend: {formatEnum(ins.trendDirection || 'stable')}
-                      </Text>
+                    ) : null}
+                  </View>
+                ) : (
+                  <EmptyView icon="calendar-outline" title="No upcoming visits" subtitle="Match with verified specialists in seconds." />
+                )}
+              </SectionGroup>
+
+              {/* Section 4: Health Summary Shortcuts */}
+              <SectionGroup
+                title="Health Summary"
+                action="Open Vault"
+                onAction={() => navigation.navigate('Health')}
+              >
+                <SectionListRow
+                  isFirst
+                  icon="flask-outline"
+                  iconBg={COLORS.skyBg}
+                  iconColor={COLORS.sky}
+                  title="Lab Results"
+                  subtitle={abnormalLabs > 0 ? `${abnormalLabs} markers flagged for review` : 'All tracked markers normal'}
+                  rightText={String(labs.length)}
+                  onPress={() => navigation.navigate('Health')}
+                />
+                <SectionListRow
+                  icon="heart-outline"
+                  iconBg={COLORS.roseBg}
+                  iconColor={COLORS.rose}
+                  title="Vital Signs History"
+                  subtitle={latestVital ? `Latest BP ${formatNumber(latestVital.systolic, 0)}/${formatNumber(latestVital.diastolic, 0)} mmHg` : 'Log your first reading'}
+                  rightText={String(vitals.length)}
+                  onPress={() => navigation.navigate('Health')}
+                />
+                <SectionListRow
+                  icon="calendar-outline"
+                  iconBg={COLORS.amberBg}
+                  iconColor={COLORS.amber}
+                  title="Appointments"
+                  subtitle="View past & upcoming visits"
+                  rightText={String(appointments.length)}
+                  onPress={() => navigation.navigate('Profile')}
+                />
+              </SectionGroup>
+
+              {/* Section 5: Clinical Insights (Grouped Inset List) */}
+              <SectionGroup
+                title="Clinical Insights"
+                action="Ask AI"
+                onAction={() => navigation.navigate('AIChat')}
+              >
+                {insights.length === 0 ? (
+                  <EmptyView icon="sparkles-outline" title="No insights yet" subtitle="Add lab results to generate personalized trends." />
+                ) : (
+                  insights.slice(0, 3).map((ins, idx) => (
+                    <View key={ins.id} style={[styles.insightRow, idx > 0 && styles.insightBorder]}>
+                      <View style={styles.rowBetween}>
+                        <StatusPill
+                          label={ins.category || 'Insight'}
+                          tone={ins.severity === 'high' ? 'rose' : ins.severity === 'moderate' ? 'amber' : 'teal'}
+                        />
+                        <Text style={styles.trendTxt}>{formatEnum(ins.trendDirection || 'stable')}</Text>
+                      </View>
+                      <Text style={styles.insightTxt}>{ins.insightText}</Text>
                     </View>
-                    <Text style={styles.insightTxt}>{ins.insightText}</Text>
-                  </SurfaceCard>
-                ))
-              )}
+                  ))
+                )}
+              </SectionGroup>
             </>
           )}
         </ScreenContainer>
@@ -322,7 +309,7 @@ export default function PatientHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingBottom: 28 },
+  scroll: { paddingBottom: 32 },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -334,9 +321,9 @@ const styles = StyleSheet.create({
   greetSmall: { fontSize: 12, color: COLORS.muted, fontWeight: '600' },
   greetName: { fontSize: 21, fontWeight: '800', color: COLORS.ink, letterSpacing: -0.4 },
   bellBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -345,70 +332,64 @@ const styles = StyleSheet.create({
   },
   bellDot: {
     position: 'absolute',
-    top: 10,
-    right: 11,
-    width: 8,
-    height: 8,
+    top: 9,
+    right: 10,
+    width: 7,
+    height: 7,
     borderRadius: 4,
     backgroundColor: COLORS.rose,
   },
   heroEyebrow: { fontSize: 10.5, fontWeight: '800', color: 'rgba(255,255,255,0.75)', letterSpacing: 1 },
-  heroScore: { fontSize: 32, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.8, marginTop: 2 },
-  heroDenom: { fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,0.72)' },
+  heroScore: { fontSize: 30, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.8, marginTop: 2 },
+  heroDenom: { fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.72)' },
   heroPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: 'rgba(255,255,255,0.24)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
   heroPillTxt: { fontSize: 11.5, fontWeight: '700', color: '#FFFFFF' },
+  heroVitals: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.13)',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    marginTop: 14,
+  },
+  hvCell: { flex: 1, alignItems: 'center' },
+  hvDiv: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.22)' },
+  hvLbl: { fontSize: 10.5, color: 'rgba(255,255,255,0.76)', fontWeight: '600' },
+  hvVal: { fontSize: 14.5, fontWeight: '800', color: '#FFFFFF', marginTop: 2, fontVariant: ['tabular-nums'] },
   heroFoot: { fontSize: 12, color: 'rgba(255,255,255,0.82)', marginTop: 10, fontWeight: '500' },
-  quickGrid: { flexDirection: 'row', gap: 9, marginBottom: 14 },
+  quickGrid: { flexDirection: 'row', gap: 9, marginBottom: 12 },
   quickTile: {
     flex: 1,
     backgroundColor: COLORS.surface,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 4,
     alignItems: 'center',
   },
   quickIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: 5,
   },
   quickLbl: { fontSize: 11.5, fontWeight: '700', color: COLORS.ink },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  vitalsRow: { flexDirection: 'row', alignItems: 'center' },
-  vitalCell: { flex: 1, alignItems: 'center', gap: 4 },
-  vitalDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  vitalDiv: { width: 1, height: 48, backgroundColor: COLORS.border },
-  vitalVal: { fontSize: 17, fontWeight: '800', color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  vitalLbl: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
-  bentoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 2 },
-  bentoCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    marginBottom: 11,
-  },
-  bentoIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  bentoSub: { fontSize: 10.5, fontWeight: '700', color: COLORS.muted, maxWidth: '62%' },
-  bentoVal: { fontSize: 23, fontWeight: '800', color: COLORS.ink, marginTop: 10, letterSpacing: -0.5 },
-  bentoLbl: { fontSize: 12, color: COLORS.muted, marginTop: 1, fontWeight: '600' },
-  docTitle: { fontSize: 15, fontWeight: '800', color: COLORS.ink },
+  docTitle: { fontSize: 14.5, fontWeight: '800', color: COLORS.ink },
   docSub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
   aptMetaRow: {
     flexDirection: 'row',
@@ -419,8 +400,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.divider,
   },
-  aptTime: { fontSize: 12.5, color: COLORS.inkSecondary, fontWeight: '600', flex: 1 },
-  aptFee: { fontSize: 13.5, fontWeight: '800', color: COLORS.primary },
+  aptTime: { fontSize: 12, color: COLORS.inkSecondary, fontWeight: '600', flex: 1 },
+  aptFee: { fontSize: 13, fontWeight: '800', color: COLORS.primary },
+  insightRow: { padding: 14 },
+  insightBorder: { borderTopWidth: 1, borderTopColor: COLORS.divider },
   trendTxt: { fontSize: 11.5, fontWeight: '700', color: COLORS.muted },
-  insightTxt: { fontSize: 13.5, color: COLORS.inkSecondary, lineHeight: 20, marginTop: 9 },
+  insightTxt: { fontSize: 13, color: COLORS.inkSecondary, lineHeight: 19, marginTop: 8 },
 });
